@@ -93,6 +93,67 @@ function renderSales(x) {
 }
 const loadSales = async () => renderSales(await api('/api/admin/sales'));
 
+// --- Verkaufsübersicht (eigener Bereich) ------------------------------------------------
+let salesDevice = '';
+async function renderSalesTab() {
+  const q = new URLSearchParams({ limit: 300, ...(salesDevice ? { device: salesDevice } : {}) });
+  const o = await api(`/api/admin/sales/overview?${q}`);
+  const t = o.totals;
+  const maxH = Math.max(1, ...o.hours.map((h) => h.amount_cents));
+  const devName = (id) => o.devices.find((d) => d.id === id)?.name || 'unbenannt';
+  const items = (s) => s.items.map((i) => `${i.qty}× ${i.count}`).join(' + ') || '–';
+  $('#tab-sales').innerHTML = `
+    <header class="page-head">
+      <div><p class="kicker">05 · Live</p><h1>Verkauf</h1><p class="muted">Alle Los-Verkäufe der Handy-Kassen, live aktualisiert.</p></div>
+      <div class="actions"><a class="btn" href="/api/admin/export/sales">CSV Verkäufe</a></div>
+    </header>
+    <div class="kpis">
+      <div class="kpi kpi--gold"><b>${eur(t.amount_cents)}</b><span>Umsatz</span></div>
+      <div class="kpi"><b>${t.sales}</b><span>Verkäufe</span></div>
+      <div class="kpi"><b>${t.tickets}</b><span>Lose verkauft</span></div>
+      <div class="kpi"><b>${eur(t.avg_cents)}</b><span>Ø pro Verkauf</span></div>
+      <div class="kpi ${t.voided ? 'kpi--warn' : ''}"><b>${t.voided}</b><span>Storniert (${eur(t.voided_cents)})</span></div>
+    </div>
+    <div class="grid grid--2">
+      <section class="card">
+        <h2>Pro Gerät</h2><p class="muted">Tippen filtert die Liste unten.</p>
+        <div class="table-wrap"><table><thead><tr><th>Gerät</th><th class="num">Verk.</th><th class="num">Lose</th><th class="num">Umsatz</th><th class="num">Storno</th></tr></thead><tbody>
+        ${o.devices.map((d) => `<tr class="sales-dev ${salesDevice === d.id ? 'is-on' : ''}" data-dev="${esc(d.id)}" tabindex="0"><td><b>${esc(d.name)}</b><br><small class="muted">${fmtTime(d.first)}–${fmtTime(d.last)}</small></td><td class="num">${d.sales}</td><td class="num">${d.tickets}</td><td class="num">${eur(d.amount_cents)}</td><td class="num">${d.voided || ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Noch keine Verkäufe.</td></tr>'}
+        </tbody></table></div>
+      </section>
+      <section class="card">
+        <h2>Pro Paket</h2><p class="muted">Welche Staffel wie oft verkauft wurde.</p>
+        <div class="table-wrap"><table><thead><tr><th>Paket</th><th class="num">Anzahl</th><th class="num">Lose</th><th class="num">Umsatz</th></tr></thead><tbody>
+        ${o.packages.map((p) => `<tr><td><b>${p.count} ${p.count === 1 ? 'Los' : 'Lose'}</b></td><td class="num">${p.qty}×</td><td class="num">${p.qty * p.count}</td><td class="num">${eur(p.amount_cents)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">–</td></tr>'}
+        </tbody></table></div>
+        <p class="muted" style="margin-top:12px">Bar gegeben ${eur(t.given_cents)} · Rückgeld ${eur(t.change_cents)}</p>
+      </section>
+      <section class="card" style="grid-column:1/-1">
+        <h2>Umsatz pro Stunde</h2>
+        ${o.hours.length ? `<div class="hours sales-hours">${o.hours.map((h) => `<div title="${h.sales} Verkäufe · ${h.tickets} Lose · ${eur(h.amount_cents)}"><em class="mono">${Math.round(h.amount_cents / 100)} €</em><i style="height:${Math.max(2, h.amount_cents / maxH * 100)}%"></i><small>${String(h.hour).padStart(2, '0')}</small></div>`).join('')}</div>` : '<p class="muted">Noch keine Daten.</p>'}
+      </section>
+      <section class="card" style="grid-column:1/-1">
+        <div class="sales-list-head"><h2>Letzte Verkäufe${salesDevice ? ` · ${esc(devName(salesDevice))}` : ''}</h2>${salesDevice ? '<button class="btn btn--sm" data-dev-clear>Filter aufheben</button>' : ''}</div>
+        <div class="table-wrap sales-list"><table><thead><tr><th>Nr.</th><th>Zeit</th><th>Gerät</th><th>Pakete</th><th class="num">Lose</th><th class="num">Betrag</th><th class="num">Gegeben</th><th class="num">Rückgeld</th><th></th></tr></thead><tbody>
+        ${o.list.map((s) => `<tr class="${s.voided_at ? 'is-void' : ''}"><td class="mono">#${s.id}</td><td class="mono">${fmtTime(s.ts)}</td><td>${esc(s.device_name || '–')}</td><td class="mono">${items(s)}</td><td class="num">${s.tickets}</td><td class="num"><b>${eur(s.amount_cents)}</b></td><td class="num">${s.given_cents === null ? '–' : eur(s.given_cents)}</td><td class="num">${s.change_cents === null ? '–' : eur(s.change_cents)}</td>
+          <td>${s.voided_at ? `<span class="chip">storniert ${fmtTime(s.voided_at)}</span>` : `<button class="btn btn--sm btn--ghost" data-void="${s.id}">Storno</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Keine Verkäufe.</td></tr>'}
+        </tbody></table></div>
+        ${o.list.length >= 300 ? '<p class="muted" style="margin-top:8px">Es werden die letzten 300 angezeigt – alle stehen im CSV.</p>' : ''}
+      </section>
+    </div>`;
+  const tab = $('#tab-sales');
+  const pickDev = (row) => { salesDevice = salesDevice === row.dataset.dev ? '' : row.dataset.dev; renderSalesTab(); };
+  tab.onclick = async (e) => {
+    const row = e.target.closest('[data-dev]'); if (row) return pickDev(row);
+    if (e.target.closest('[data-dev-clear]')) { salesDevice = ''; return renderSalesTab(); }
+    const v = e.target.closest('[data-void]');
+    if (v && await confirmDlg('Verkauf stornieren?', `Verkauf #${v.dataset.void} wird storniert und aus dem Umsatz genommen. Das steht im Audit-Log.`, { okLabel: 'Stornieren' })) {
+      if (await run(() => api(`/api/admin/sales/${v.dataset.void}/void`, { method: 'POST' }), 'Verkauf storniert')) renderSalesTab();
+    }
+  };
+  tab.onkeydown = (e) => { const row = e.target.closest?.('[data-dev]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickDev(row); } };
+}
+
 async function renderDashboard() {
   const s = cache.stats = await api('/api/stats');
   const t = s.tickets;
@@ -570,7 +631,7 @@ async function renderSettings() {
   const [s, cats] = await Promise.all([api('/api/admin/settings'), api('/api/admin/categories')]);
   cache.categories = cats;
   $('#tab-settings').innerHTML = `
-    <header class="page-head"><div><p class="kicker">05</p><h1>Einstellungen</h1></div></header>
+    <header class="page-head"><div><p class="kicker">06</p><h1>Einstellungen</h1></div></header>
     <div class="grid grid--2" style="grid-auto-flow:dense">
       <section class="card">
         <h2>Veranstaltung</h2><p class="muted">Name erscheint auf Stand, Beamer und im Bericht.</p>
@@ -797,7 +858,7 @@ $('#tab-settings').addEventListener('click', async (e) => {
 // ============================================================================
 // Router & Live
 // ============================================================================
-const tabs = { dashboard: async () => { await renderDashboard(); afterDashboard(); }, prizes: renderPrizes, tickets: renderTickets, assign: renderAssign, settings: renderSettings };
+const tabs = { dashboard: async () => { await renderDashboard(); afterDashboard(); }, prizes: renderPrizes, tickets: renderTickets, assign: renderAssign, sales: renderSalesTab, settings: renderSettings };
 let current = null;
 
 async function route() {
@@ -819,7 +880,7 @@ $('#logoutBtn').addEventListener('click', logout);
   route();
   live('staff', {
     devices: (d) => { devState = d; devOffset = new Date(d.serverTime) - Date.now(); renderDevices(); },
-    sales: (x) => renderSales(x),
+    sales: (x) => { renderSales(x); if (current === 'sales' && !$('#confirmDlg').open) renderSalesTab(); },
     stats: () => {
       // Nur passive Ansichten automatisch neu zeichnen (keine offenen Formulare überschreiben)
       if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm')) renderDashboard().then(afterDashboard);

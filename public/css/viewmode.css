@@ -69,7 +69,7 @@ html[data-view="phone"] .nav__foot .btn:not(.btn--primary) { display: none; }
 html[data-view="phone"] .nav .vm__menu { left: auto; right: 0; }
 html[data-view="phone"] .nav__tabs {
   position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; width: auto; order: 0;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; overflow: visible;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; overflow: visible;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--ink); border-top: 2px solid var(--gold);
 }
 html[data-view="phone"] .nav__tabs a {

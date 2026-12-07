@@ -192,6 +192,7 @@ admin.get('/devices', wrap(() => E.listDevices()));
 admin.delete('/devices/:id', wrap((req) => { E.forgetDevice(req.params.id); return { ok: true }; }));
 // Verkauf
 admin.get('/sales', wrap(() => ({ ...E.salesSummary(), packages: E.getPackages() })));
+admin.get('/sales/overview', wrap((req) => E.salesOverview({ limit: req.query.limit, device: String(req.query.device || '') })));
 admin.put('/sales/packages', wrap((req) => E.setPackages(req.body.packages)));
 admin.post('/sales/:id/void', wrap((req) => E.voidSale(id(req), null, 'admin')));
 // Glücksrad
@@ -264,7 +265,7 @@ admin.post('/update', wrap(() => {
 // Export & Backup
 admin.get('/export/:kind', (req, res, next) => {
   try {
-    const fn = { tickets: X.ticketsCsv, prizes: X.prizesCsv, log: X.logCsv }[req.params.kind];
+    const fn = { tickets: X.ticketsCsv, prizes: X.prizesCsv, log: X.logCsv, sales: X.salesCsv }[req.params.kind];
     if (!fn) return res.status(404).end();
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     res.attachment(`tombola-${req.params.kind}-${stamp}.csv`).type('text/csv; charset=utf-8').send(fn());

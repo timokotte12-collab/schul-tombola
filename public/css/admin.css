@@ -224,3 +224,16 @@ td.num, th.num { text-align: right; font-family: var(--f-mono); }
 .kpi--ok { background: #D9F2E3; }
 .sales-total { font-size: 2.4rem; font-weight: 800; margin: 4px 0 10px; }
 .pack-row { align-items: flex-end; margin-bottom: 6px; }
+
+/* --- Verkaufsübersicht ---------------------------------------------------------- */
+.sales-dev { cursor: pointer; }
+@media (hover: hover) { .sales-dev:hover td { background: var(--paper); } }
+.sales-dev.is-on td { background: var(--gold); }
+.sales-dev:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.sales-list { max-height: 560px; }
+.sales-list tr.is-void td { color: var(--ink-3); text-decoration: line-through; }
+.sales-list tr.is-void td:last-child { text-decoration: none; }
+.sales-list-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.sales-hours { height: 170px; }
+.sales-hours em { font-style: normal; font-size: .68rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.sales-hours i { background: var(--gold); border: 2px solid var(--ink); border-bottom: 0; }

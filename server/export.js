@@ -40,6 +40,15 @@ function prizesCsv() {
   );
 }
 
+function salesCsv() {
+  const rows = db.prepare('SELECT * FROM sales_logs ORDER BY id').all();
+  const items = (s) => { try { return JSON.parse(s.items || '[]').map((i) => `${i.qty}× ${i.count} Lose`).join(', '); } catch { return ''; } };
+  return toCsv(['Nr.', 'Zeit', 'Gerät', 'Pakete', 'Lose', 'Betrag (€)', 'Gegeben (€)', 'Rückgeld (€)', 'Storniert'],
+    rows.map((s) => [s.id, dt(s.ts), s.device_name, items(s), s.tickets, (s.amount_cents / 100).toFixed(2).replace('.', ','),
+      s.given_cents === null ? '' : (s.given_cents / 100).toFixed(2).replace('.', ','),
+      s.change_cents === null ? '' : (s.change_cents / 100).toFixed(2).replace('.', ','), s.voided_at ? dt(s.voided_at) : '']));
+}
+
 function logCsv() {
   const rows = db.prepare(`SELECT l.ts, l.type, l.role, l.station, c.name color, t.number, p.title, l.details FROM event_log l
     LEFT JOIN tickets t ON t.id = l.ticket_id LEFT JOIN colors c ON c.id = t.color_id LEFT JOIN prizes p ON p.id = l.prize_id ORDER BY l.id`).all();
@@ -156,4 +165,4 @@ function qrSignHtml(url, svg) {
 </body></html>`;
 }
 
-module.exports = { qrSignHtml, ticketsCsv, prizesCsv, logCsv, reportHtml };
+module.exports = { qrSignHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };

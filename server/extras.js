@@ -131,6 +131,56 @@ function salesSummary() {
   return { ...total, voided, byDevice };
 }
 
+// Ausführliche Verkaufsübersicht: Geräte, Pakete, Stunden, letzte Verkäufe
+const TZ = process.env.TZ || 'Europe/Berlin';
+const hourOf = (iso) => Number(new Date(iso).toLocaleString('de-DE', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }));
+
+function salesOverview({ limit = 200, device = '' } = {}) {
+  const all = db.prepare('SELECT * FROM sales_logs ORDER BY id DESC').all();
+  const valid = all.filter((s) => !s.voided_at);
+  const sum = (arr, k) => arr.reduce((n, s) => n + (s[k] || 0), 0);
+  const amount = sum(valid, 'amount_cents');
+
+  const devices = new Map();
+  for (const s of all) {
+    const key = s.device_id || 'unbekannt';
+    const d = devices.get(key) || { id: key, name: s.device_name || 'unbenannt', sales: 0, tickets: 0, amount_cents: 0, voided: 0, first: s.ts, last: s.ts };
+    if (s.voided_at) d.voided++; else { d.sales++; d.tickets += s.tickets; d.amount_cents += s.amount_cents; }
+    if (s.ts < d.first) d.first = s.ts; if (s.ts > d.last) d.last = s.ts;
+    devices.set(key, d);
+  }
+
+  const packs = new Map();
+  for (const s of valid) {
+    let items = []; try { items = JSON.parse(s.items || '[]'); } catch { /* alt */ }
+    for (const it of items) {
+      const p = packs.get(it.count) || { count: it.count, qty: 0, amount_cents: 0 };
+      p.qty += it.qty; p.amount_cents += it.price_cents * it.qty; packs.set(it.count, p);
+    }
+  }
+
+  const hours = new Map();
+  for (const s of valid) {
+    const h = hourOf(s.ts); const x = hours.get(h) || { hour: h, sales: 0, tickets: 0, amount_cents: 0 };
+    x.sales++; x.tickets += s.tickets; x.amount_cents += s.amount_cents; hours.set(h, x);
+  }
+
+  const cashGiven = valid.filter((s) => s.given_cents !== null);
+  const list = (device ? all.filter((s) => (s.device_id || 'unbekannt') === device) : all).slice(0, Math.min(Number(limit) || 200, 2000));
+  return {
+    totals: {
+      sales: valid.length, tickets: sum(valid, 'tickets'), amount_cents: amount,
+      avg_cents: valid.length ? Math.round(amount / valid.length) : 0,
+      voided: all.length - valid.length, voided_cents: sum(all.filter((s) => s.voided_at), 'amount_cents'),
+      change_cents: sum(cashGiven, 'change_cents'), given_cents: sum(cashGiven, 'given_cents'),
+    },
+    devices: [...devices.values()].sort((a, b) => b.amount_cents - a.amount_cents),
+    packages: [...packs.values()].sort((a, b) => a.count - b.count),
+    hours: [...hours.values()].sort((a, b) => a.hour - b.hour),
+    list: list.map((s) => ({ ...s, items: (() => { try { return JSON.parse(s.items || '[]'); } catch { return []; } })() })),
+  };
+}
+
 // ============================================================================
 // Glücksrad
 // ============================================================================
@@ -200,7 +250,7 @@ function resetExtras() {
 
 module.exports = {
   heartbeat, listDevices, forgetDevice,
-  getPackages, setPackages, createSale, voidSale, deviceTotal, salesSummary,
+  getPackages, setPackages, createSale, voidSale, deviceTotal, salesSummary, salesOverview,
   listSegments, wheelConfig, saveSegment, deleteSegment, setBlanksPerSpin, spin, wheelStats,
   resetExtras,
 };
