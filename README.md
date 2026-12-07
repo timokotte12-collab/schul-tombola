@@ -14,7 +14,12 @@ Datenmodell: [schema.sql](schema.sql) (Farben, Kategorien, Preise mit Anzahl, Lo
 ## Installation im Debian 12/13 LXC (Proxmox)
 
 1. Container anlegen (Debian 12 oder 13, 1 CPU, 512 MB RAM, 4 GB Disk reichen), Netzwerk mit fester IP empfohlen.
-2. Projekt in den Container kopieren, z. B. vom PC aus:
+2. Projekt direkt von GitHub holen (im Container):
+   ```bash
+   apt-get update && apt-get install -y git
+   git clone https://github.com/timokotte12-collab/schul-tombola.git /root/schul-tombola
+   ```
+   Alternativ vom PC aus kopieren:
    ```bash
    scp -r schul-tombola root@<CT-IP>:/root/
    ```
@@ -29,7 +34,7 @@ Datenmodell: [schema.sql](schema.sql) (Farben, Kategorien, Preise mit Anzahl, Lo
    Das Skript installiert Node.js 22 LTS, legt den Benutzer `tombola` an, kopiert die App nach `/opt/tombola`, Daten nach `/var/lib/tombola`, erzeugt `/etc/tombola/tombola.env` mit zufälligen PINs (werden am Ende angezeigt) und richtet den systemd-Dienst `tombola` ein (startet nach Container-Neustart automatisch).
 4. Aufrufen: `http://<CT-IP>:3000/admin`
 
-**Update:** neue Version nach `/root/schul-tombola` kopieren und `bash deploy/install.sh` erneut ausführen (Daten und PINs bleiben).
+**Update:** `cd /root/schul-tombola && git pull && bash deploy/install.sh` (Daten und PINs bleiben).
 
 **PIN vergessen:** `tombola-cli set-pin admin 123456`
 
