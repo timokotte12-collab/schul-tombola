@@ -2,6 +2,8 @@
 // CSV-Export (Excel-kompatibel: UTF-8 mit BOM, Semikolon) + druckbarer Abschlussbericht (PDF via Browser)
 const { db, getSetting } = require('./db');
 const T = require('./tombola');
+const E = require('./extras');
+const eur = (c) => `${(Number(c || 0) / 100).toFixed(2).replace('.', ',')} €`;
 
 const TZ = process.env.TZ || 'Europe/Berlin';
 const STATUS = { open: 'Offen', won: 'Gewonnen (nicht abgeholt)', issued: 'Ausgegeben', blank: 'Niete' };
@@ -54,6 +56,8 @@ function reportHtml() {
   const prizes = T.listPrizes();
   const pending = T.pendingPickups();
   const audit = T.auditLog().reverse();
+  const sales = E.salesSummary();
+  const wheel = E.wheelStats();
   const name = getSetting('event_name', 'Tombola');
   const sponsors = [...new Set(prizes.map((p) => p.sponsor_name).filter(Boolean))];
 
@@ -89,6 +93,16 @@ function reportHtml() {
   <div><b>${s.tickets.issued}</b><span>Preise ausgegeben</span></div>
   <div><b>${s.tickets.won}</b><span>noch nicht abgeholt</span></div>
 </section>
+<h3>Los-Verkauf (Umsatz)</h3>
+<section class="kpis">
+  <div><b>${eur(sales.amount_cents)}</b><span>Gesamtumsatz</span></div>
+  <div><b>${sales.tickets}</b><span>Lose verkauft</span></div>
+  <div><b>${sales.sales}</b><span>Verkäufe${sales.voided.n ? ` (${sales.voided.n} storniert)` : ''}</span></div>
+</section>
+${sales.byDevice.length ? `<table><thead><tr><th>Verkaufs-Gerät</th><th>Verkäufe</th><th>Lose</th><th>Umsatz</th></tr></thead><tbody>
+${sales.byDevice.map((d) => `<tr><td>${esc(d.name)}</td><td>${d.sales}</td><td>${d.tickets}</td><td>${eur(d.amount_cents)}</td></tr>`).join('')}</tbody></table>` : ''}
+${wheel.spins ? `<h3>Nieten-Glücksrad (${wheel.spins} Drehs)</h3><table><thead><tr><th>Ergebnis</th><th>Anzahl</th></tr></thead><tbody>
+${wheel.byLabel.map((w) => `<tr><td>${esc(w.label)}</td><td>${w.n}</td></tr>`).join('')}</tbody></table>` : ''}
 <h3>Aufschlüsselung nach Kasse</h3>
 <table><thead><tr><th>Kasse</th><th>Eingelöst</th><th>Gewinne</th><th>Nieten</th><th>Preise ausgegeben</th></tr></thead><tbody>
 ${stationRows.map((r) => `<tr><td>${r.station ? `Kasse ${r.station}` : 'ohne Kasse'}</td><td>${r.redeemed}</td><td>${r.wins}</td><td>${r.blanks}</td><td>${r.issued}</td></tr>`).join('')}
@@ -114,14 +128,32 @@ ${stock.length ? `<table><thead><tr><th>Sortier-Zone</th><th>Preis-Tag</th><th>P
 ${stock.map((p) => `<tr><td>${esc(p.location || '–')}</td><td>${esc(p.tag || '–')}</td><td>${esc(p.title)}</td><td>${esc(p.category_name)}</td><td>${esc(p.sponsor_name)}</td><td>${p.left}</td><td>${p.missing_count || ''}</td></tr>`).join('')}
 </tbody></table>` : '<p class="empty">Alle Preise sind vergeben.</p>'}
 
-<h2>4. Protokoll: Preis-Tausche &amp; Fehlbestände</h2>
+<h2>4. Protokoll: Tausche, Korrekturen &amp; Fehlbestände</h2>
 ${missing.length ? `<h3>Als fehlend / zu prüfen markiert</h3><table><thead><tr><th>Preis-Tag</th><th>Preis</th><th>Sortier-Zone</th><th>Fehlend</th></tr></thead><tbody>
 ${missing.map((p) => `<tr><td>${esc(p.tag || '–')}</td><td>${esc(p.title)}</td><td>${esc(p.location)}</td><td>${p.missing_count}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Keine fehlenden Preise.</p>'}
 ${audit.length ? `<h3>Audit-Log</h3><table><thead><tr><th>Zeit</th><th>Aktion</th><th>Kasse</th><th>Los</th><th>Alter Preis</th><th>Neuer Preis</th><th>Durch</th></tr></thead><tbody>
-${audit.map((a) => `<tr><td>${esc(dt(a.ts))}</td><td>${a.action === 'swap' ? 'Preis-Tausch' : a.action === 'missing_found' ? 'Wiedergefunden' : esc(a.action)}</td><td>${esc(kasse(a.station))}</td><td>${esc(a.ticket_label || '')}</td><td>${esc(a.old_title)}</td><td>${esc(a.new_title || '')}</td><td>${esc(a.actor)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Keine Preis-Tausche.</p>'}
+${audit.map((a) => `<tr><td>${esc(dt(a.ts))}</td><td>${({ swap: 'Preis-Tausch', missing_found: 'Wiedergefunden', undo: 'Korrektur (Rückgängig)', sale_void: 'Verkauf storniert' })[a.action] || esc(a.action)}${a.note && a.action !== 'swap' ? `<br><small>${esc(a.note)}</small>` : ''}</td><td>${esc(kasse(a.station))}</td><td>${esc(a.ticket_label || '')}</td><td>${esc(a.old_title)}</td><td>${esc(a.new_title || '')}</td><td>${esc(a.actor)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Keine Preis-Tausche.</p>'}
 
 ${sponsors.length ? `<h2>Herzlichen Dank an unsere Sponsoren</h2><p class="sponsors">${sponsors.map(esc).join(' · ')}</p>` : ''}
 </body></html>`;
 }
 
-module.exports = { ticketsCsv, prizesCsv, logCsv, reportHtml };
+// A4-Aufsteller mit QR-Code auf /live
+function qrSignHtml(url, svg) {
+  const name = getSetting('event_name', 'Tombola');
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>QR-Schild – ${esc(name)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/qr-sign.css"></head><body>
+<button id="printBtn" class="noprint">Drucken</button>
+<main class="sign">
+  <p class="sign__kicker">${esc(name)}</p>
+  <h1>Live-Check:<br>Welche Hauptpreise sind noch im Topf?</h1>
+  <div class="sign__qr">${svg}</div>
+  <p class="sign__cta">Jetzt scannen!</p>
+  <p class="sign__url">${esc(url)}</p>
+</main>
+<script src="/js/report.js"></script>
+</body></html>`;
+}
+
+module.exports = { qrSignHtml, ticketsCsv, prizesCsv, logCsv, reportHtml };

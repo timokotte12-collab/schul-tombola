@@ -35,7 +35,7 @@ function loadDemo(opts) {
 
 function build({ simulate = true } = {}) {
   db.transaction(() => {
-    for (const t of ['audit_logs', 'event_log', 'tickets', 'prizes', 'colors', 'categories']) db.prepare(`DELETE FROM ${t}`).run();
+    for (const t of ['audit_logs', 'event_log', 'sales_logs', 'wheel_spins', 'devices', 'tickets', 'prizes', 'colors', 'categories']) db.prepare(`DELETE FROM ${t}`).run();
     const ic = db.prepare('INSERT INTO colors (name, hex, sort_order) VALUES (?,?,?)');
     COLORS.forEach(([n, h], i) => ic.run(n, h, i));
     const ik = db.prepare('INSERT INTO categories (name, rank, show_on_display, requires_check) VALUES (?,?,?,?)');

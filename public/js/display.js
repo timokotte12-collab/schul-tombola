@@ -1,4 +1,5 @@
-import { $, esc, live, confetti, sound, keepAwake } from './common.js';
+import { $, esc, live, confetti, sound, keepAwake, audioContext } from './common.js';
+import { playSfx } from './sfx.js';
 
 const WIN_DURATION = 13000;
 const queue = [];
@@ -180,15 +181,31 @@ $('#start').addEventListener('click', async () => {
   try { await document.documentElement.requestFullscreen(); } catch { /* optional */ }
   $('#start').remove();
 });
-setTimeout(() => $('#start')?.remove(), 30000);
+// Nach 30 s ausblenden (Maus drüber zeigt ihn wieder) – Ton bleibt so später noch aktivierbar
+setTimeout(() => $('#start')?.classList.add('is-quiet'), 30000);
 addEventListener('resize', () => requestAnimationFrame(autoScroll));
 
 keepAwake();
+// --- Soundboard (vom Admin ausgelöst) -------------------------------------------------
+const vol = $('#vol'); const muteBtn = $('#muteBtn');
+vol.value = localStorage.getItem('tombola.display.vol') ?? 80;
+let muted = localStorage.getItem('tombola.display.mute') === '1';
+const renderMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-pressed', muted); };
+renderMute();
+vol.addEventListener('input', () => localStorage.setItem('tombola.display.vol', vol.value));
+muteBtn.addEventListener('click', () => { muted = !muted; localStorage.setItem('tombola.display.mute', muted ? '1' : '0'); renderMute(); });
+function playBoard({ name }) {
+  if (muted || !sound.enabled) return;
+  try { playSfx(audioContext(), name, Number(vol.value) / 100); } catch { /* Audio noch nicht freigeschaltet */ }
+  const el = $('#sfxFlash');
+  if (el) { el.textContent = { drumroll: '🥁', fanfare: '🎺👏', gong: '🔔', trombone: '🎺😢' }[name] || ''; el.classList.remove('is-on'); void el.offsetWidth; el.classList.add('is-on'); }
+}
 spotTimer = setInterval(() => { if (!showing) renderSpot(false); }, SPOT_MS);
 sound.unlockOnTouch();
 fetch('/api/display').then((r) => r.json()).then(renderState);
 live('public', {
   display_state: (s) => { if (!showing) renderState(s); else lastState = s; },
   main_win: enqueue,
+  sound: playBoard,
   rush: renderRush,
 }, $('#live'));

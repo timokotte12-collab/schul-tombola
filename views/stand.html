@@ -28,6 +28,7 @@
     <div class="bar__stats" id="barStats" aria-live="polite"></div>
     <div class="bar__tools">
       <button class="btn btn--sm station-btn" id="stationBtn" title="Kasse wählen">Kasse ?</button>
+      <button class="btn btn--sm wheel-btn" id="wheelBtn" title="Nieten-Glücksrad">🎡 Nieten-Glücksrad</button>
       <div class="consol" id="consol" hidden>
         <span class="consol__label">Nieten</span>
         <span class="consol__dots" id="consolDots" aria-hidden="true"></span>
@@ -80,6 +81,7 @@
   </main>
 
   <div class="result" id="result" hidden aria-live="assertive"></div>
+  <div class="undo-bar" id="undoBar" hidden role="status"></div>
   <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>
 
   <script type="module" src="/js/stand.js"></script>

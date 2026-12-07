@@ -53,8 +53,13 @@
     <div class="ticker" id="ticker"><div class="ticker__track" id="tickerTrack"></div></div>
   </footer>
 
+  <div class="sfx-flash" id="sfxFlash" aria-hidden="true"></div>
   <div class="win" id="win" hidden aria-live="assertive"></div>
-  <button class="d-start" id="start">Klicken für Vollbild &amp; Ton</button>
+  <button class="d-start" id="start">🔊 Audio aktivieren &amp; Vollbild</button>
+  <div class="d-audio" id="audioCtl" aria-label="Ton am Beamer">
+    <button id="muteBtn" aria-pressed="false" title="Stumm">🔊</button>
+    <input id="vol" type="range" min="0" max="100" value="80" aria-label="Lautstärke">
+  </div>
 
   <script type="module" src="/js/display.js"></script>
 </body>

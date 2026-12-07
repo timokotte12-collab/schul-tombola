@@ -186,3 +186,34 @@ export const icon = {
   gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-2-4-7-5-7-2s4 2 7 2zM12 9c2-4 7-5 7-2s-4 2-7 2z"/></svg>',
   logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>',
 };
+
+// --- Geräte-Heartbeat (Batterie- & Online-Monitor) ------------------------------------
+export const device = {
+  get id() {
+    let id = localStorage.getItem('tombola.device');
+    if (!id) { id = (crypto.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, ''); localStorage.setItem('tombola.device', id); }
+    return id;
+  },
+  lastAction: null,
+  mark() { this.lastAction = new Date().toISOString(); },
+};
+
+// info() liefert { name, mode, station } – wird alle 15 s mitgeschickt.
+// Akku nur, wo der Browser es kann (Chrome/Edge/Android; Safari/iPadOS liefert nichts).
+export function startHeartbeat(info) {
+  let battery = null;
+  navigator.getBattery?.().then((b) => { battery = b; }).catch(() => {});
+  const beat = () => api('/api/heartbeat', { method: 'POST', body: {
+    id: device.id, ...info(), lastAction: device.lastAction,
+    battery: battery ? battery.level : null, charging: battery ? battery.charging : null,
+  } }).catch(() => {});
+  beat();
+  setInterval(beat, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
+}
+
+export const audioContext = () => {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+};

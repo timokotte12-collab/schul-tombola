@@ -1,4 +1,4 @@
-import { $, $$, api, esc, toast, live, onColor, fmtTime, fmtDateTime, logout } from './common.js';
+import { $, $$, api, esc, toast, live, onColor, fmtTime, fmtDateTime, logout, ago } from './common.js';
 
 const cache = { colors: [], categories: [], prizes: [], stats: null };
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -52,6 +52,42 @@ async function run(fn, okMsg) {
 // ============================================================================
 // 01 Übersicht
 // ============================================================================
+const eur = (c) => `${(Number(c || 0) / 100).toFixed(2).replace('.', ',')} €`;
+let devState = null; let devOffset = 0;
+function renderDevices() {
+  const el = $('#devices'); if (!el || !devState) return;
+  const now = Date.now() + devOffset;
+  const label = { ausgabe: 'Ausgabe', verkauf: 'Verkauf', admin: 'Admin', display: 'Beamer' };
+  el.innerHTML = devState.devices.length ? devState.devices.map((d) => {
+    const age = (now - new Date(d.last_seen)) / 1000;
+    const on = age <= 30;
+    const bat = d.battery === null ? null : Math.round(d.battery * 100);
+    return `<article class="dev ${on ? 'is-on' : 'is-off'} ${bat !== null && bat < 20 && !d.charging ? 'is-low' : ''}">
+      <header><i class="dev__dot"></i><b>${esc(d.name || label[d.mode] || 'Gerät')}</b><small>${label[d.mode] || esc(d.mode)}</small></header>
+      <p class="dev__bat">${bat === null ? '<span class="muted">Akku: k. A.</span>' : `<span class="bat"><i style="width:${bat}%"></i></span><b class="mono">${bat} %</b>${d.charging ? ' ⚡' : ''}`}</p>
+      <p class="dev__meta">${on ? 'online' : `offline seit ${ago(d.last_seen)}`}${d.last_action ? ` · Aktion ${ago(d.last_action)}` : ''}</p>
+      ${on ? '' : `<button class="dev__x" data-forget="${esc(d.id)}" aria-label="Gerät ausblenden">×</button>`}
+    </article>`;
+  }).join('') : '<p class="muted dev-empty">Noch keine Geräte gemeldet. Ausgabe-iPads und Verkaufs-Handys erscheinen hier automatisch.</p>';
+}
+async function loadDevices() {
+  devState = await api('/api/admin/devices');
+  devOffset = new Date(devState.serverTime) - Date.now();
+  renderDevices();
+}
+setInterval(renderDevices, 5000);
+
+function renderSales(x) {
+  const k = $('#kpiSales'); if (k) k.querySelector('b').textContent = eur(x.amount_cents);
+  const c = $('#salesCard'); if (!c) return;
+  c.innerHTML = `<h2>Los-Verkauf</h2><p class="muted">${x.sales} Verkäufe · ${x.tickets} Lose${x.voided.n ? ` · ${x.voided.n} storniert` : ''}</p>
+    <p class="sales-total mono">${eur(x.amount_cents)}</p>
+    <div class="table-wrap"><table><thead><tr><th>Gerät</th><th>Verkäufe</th><th>Lose</th><th>Umsatz</th></tr></thead><tbody>
+    ${x.byDevice.map((d) => `<tr><td>${esc(d.name)}</td><td class="mono">${d.sales}</td><td class="mono">${d.tickets}</td><td class="mono">${eur(d.amount_cents)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Verkäufe. Handys: /verkauf öffnen.</td></tr>'}
+    </tbody></table></div>`;
+}
+const loadSales = async () => renderSales(await api('/api/admin/sales'));
+
 async function renderDashboard() {
   const s = cache.stats = await api('/api/stats');
   const t = s.tickets;
@@ -70,9 +106,20 @@ async function renderDashboard() {
         <a class="btn btn--sm" href="/api/admin/export/prizes" download>CSV Preise</a>
         <a class="btn btn--sm" href="/api/admin/export/log" download>CSV Protokoll</a>
         <a class="btn btn--sm btn--gold" href="/admin/report?print=1" target="_blank" rel="noopener">Abschlussbericht erstellen (PDF)</a>
+        <a class="btn btn--sm" href="/admin/qr-sign" target="_blank" rel="noopener">QR-Code-Schild drucken</a>
         <a class="btn btn--sm" href="/api/admin/backup" download>DB-Backup</a>
       </div>
     </header>
+    <section class="devices" id="devices" aria-label="Geräte-Monitor"></section>
+    <section class="card soundboard">
+      <div class="soundboard__head"><h2>Soundboard (Beamer)</h2><p class="muted">Spielt den Ton direkt am Beamer-PC. Dort einmal „Audio aktivieren" klicken.</p></div>
+      <div class="soundboard__btns">
+        <button class="sb" data-sound="drumroll"><span>🥁</span>Trommelwirbel</button>
+        <button class="sb" data-sound="fanfare"><span>🎺</span>Applaus / Fanfare</button>
+        <button class="sb" data-sound="gong"><span>🔔</span>Gong (Durchsage)</button>
+        <button class="sb" data-sound="trombone"><span>😢</span>Sad Trombone</button>
+      </div>
+    </section>
     ${s.missingTotal > 0 ? `<p class="notice notice--danger" style="margin-bottom:20px"><b>${s.missingTotal} Preis-Exemplar(e) als fehlend / zu prüfen markiert</b> (nach Notfall-Tausch). <a href="#prizes">Bei den Preisen prüfen →</a></p>` : ''}
     ${s.unassignedUnits > 0 ? `<p class="notice" style="margin-bottom:20px">${s.unassignedUnits} Preis-Exemplar(e) sind noch keinem Los zugewiesen. <a href="#assign">Jetzt verteilen →</a></p>` : ''}
     <div class="kpis">
@@ -82,6 +129,7 @@ async function renderDashboard() {
       <div class="kpi"><b>${pct(s.blankRate)}</b><span>Nieten-Quote (geplant ${pct(s.plannedBlankRate)})</span></div>
       <div class="kpi ${t.won ? 'kpi--warn' : ''}"><b>${t.won}</b><span>Abholung offen</span></div>
       <div class="kpi"><b>${remaining}</b><span>Preise noch im Topf</span></div>
+      <div class="kpi kpi--ok" id="kpiSales"><b>–</b><span>Umsatz Los-Verkauf</span></div>
     </div>
     <div class="grid grid--2">
       <section class="card rush-card ${s.rush.enabled ? 'is-on' : ''}" style="grid-column:1/-1">
@@ -95,6 +143,7 @@ async function renderDashboard() {
         </form>
         ${s.rush.enabled ? `<p class="rush-preview">${esc(s.rush.text)}</p>` : ''}
       </section>
+      <section class="card" id="salesCard"><h2>Los-Verkauf</h2><p class="muted">Lädt …</p></section>
       <section class="card">
         <h2>Einlösungen pro Kasse</h2><p class="muted">Eingelöst · Gewinne · ausgegeben</p>
         <div class="table-wrap"><table><thead><tr><th>Kasse</th><th>Eingelöst</th><th>Gewinne</th><th>Nieten</th><th>Ausgegeben</th></tr></thead><tbody>
@@ -133,6 +182,20 @@ async function renderDashboard() {
       </section>
     </div>`;
 }
+
+async function afterDashboard() { renderDevices(); loadDevices().catch(() => {}); loadSales().catch(() => {}); }
+
+$('#tab-dashboard').addEventListener('click', async (e) => {
+  const sb = e.target.closest('[data-sound]');
+  if (sb) {
+    sb.classList.remove('is-hit'); void sb.offsetWidth; sb.classList.add('is-hit');
+    const r = await run(() => api('/api/admin/sound', { method: 'POST', body: { name: sb.dataset.sound } }));
+    if (r && r.listeners < 2) toast('Hinweis: Kein Beamer verbunden?', 'info');
+    return;
+  }
+  const f = e.target.closest('[data-forget]');
+  if (f) { await run(() => api(`/api/admin/devices/${encodeURIComponent(f.dataset.forget)}`, { method: 'DELETE' })); loadDevices(); }
+});
 
 $('#tab-dashboard').addEventListener('change', async (e) => {
   if (e.target.id !== 'rushOn') return;
@@ -534,6 +597,8 @@ async function renderSettings() {
           </tr></tbody></table></div>
       </section>
 
+      <section class="card" id="packCard"><h2>Los-Verkauf: Pakete</h2><p class="muted">Lädt …</p></section>
+      <section class="card" id="wheelCard" style="grid-column:1/-1"><h2>Nieten-Glücksrad</h2><p class="muted">Lädt …</p></section>
       <section class="card">
         <h2>PINs ändern</h2><p class="muted">4–12 Ziffern. Angemeldete Geräte der jeweiligen Rolle werden abgemeldet.</p>
         <form class="stack" id="pins">
@@ -561,6 +626,63 @@ async function renderSettings() {
       </section>
     </div>`;
   loadUpdate();
+  loadPackCard();
+  loadWheelCard();
+}
+
+// --- Verkaufs-Pakete ------------------------------------------------------------------
+async function loadPackCard() {
+  const { packages } = await api('/api/admin/sales');
+  const row = (p = { count: '', price_cents: '' }) => `<div class="row pack-row">
+    <label class="field"><span>Lose</span><input class="input mono" name="count" type="number" min="1" max="500" value="${p.count}" required></label>
+    <label class="field"><span>Preis (€)</span><input class="input mono" name="price" inputmode="decimal" value="${p.price_cents === '' ? '' : (p.price_cents / 100).toFixed(2).replace('.', ',')}" required></label>
+    <button type="button" class="btn btn--sm btn--ghost" data-del-pack aria-label="Paket entfernen">×</button></div>`;
+  $('#packCard').innerHTML = `<h2>Los-Verkauf: Pakete</h2><p class="muted">Staffelpreise für die Smartphone-Kasse <code>/verkauf</code> (max. 8).</p>
+    <form class="stack" id="packForm"><div id="packRows">${packages.map(row).join('')}</div>
+    <div class="row"><button type="button" class="btn btn--sm" data-add-pack>+ Paket</button><button class="btn btn--primary">Pakete speichern</button></div></form>`;
+  $('#packCard').onclick = (e) => {
+    if (e.target.closest('[data-add-pack]')) $('#packRows').insertAdjacentHTML('beforeend', row());
+    if (e.target.closest('[data-del-pack]')) e.target.closest('.pack-row').remove();
+  };
+  $('#packForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const packages = $('.pack-row', e.target).map((r) => ({ count: Number($('[name=count]', r).value), price_cents: Math.round(parseFloat($('[name=price]', r).value.replace(',', '.')) * 100) }));
+    if (await run(() => api('/api/admin/sales/packages', { method: 'PUT', body: { packages } }), 'Pakete gespeichert')) loadPackCard();
+  };
+}
+
+// --- Glücksrad ----------------------------------------------------------------------
+async function loadWheelCard() {
+  const w = await api('/api/admin/wheel');
+  const total = w.segments.filter((g) => g.active && g.weight > 0 && (g.stock === null || g.stock > 0)).reduce((n, g) => n + g.weight, 0) || 1;
+  const seg = (g) => `<tr data-seg="${g?.id ?? ''}">
+    <td><input class="input" name="label" maxlength="30" value="${esc(g?.label ?? '')}" placeholder="Neues Segment" style="min-width:9rem"></td>
+    <td><input class="input mono" name="weight" type="number" min="0" max="1000" value="${g?.weight ?? 1}" style="width:5rem"></td>
+    <td class="mono">${g && g.active && (g.stock === null || g.stock > 0) ? Math.round((g.weight / total) * 100) + ' %' : '–'}</td>
+    <td><input class="input mono" name="stock" type="number" min="0" value="${g?.stock ?? ''}" placeholder="∞" style="width:5rem"></td>
+    <td><input type="color" name="color" value="${esc(g?.color ?? '#FFC531')}" style="width:42px;height:36px;border:2px solid var(--ink);border-radius:8px;padding:0"></td>
+    <td><input type="checkbox" name="active" ${g?.active === 0 ? '' : 'checked'} style="width:22px;height:22px;accent-color:var(--ink)" aria-label="aktiv"></td>
+    <td style="white-space:nowrap"><button class="btn btn--sm ${g ? '' : 'btn--gold'}" data-save-seg>${g ? 'Speichern' : 'Anlegen'}</button> ${g ? `<button class="btn btn--sm btn--ghost" data-del-seg>×</button>` : ''}</td></tr>`;
+  $('#wheelCard').innerHTML = `<h2>Nieten-Glücksrad</h2>
+    <p class="muted">Ausgabe-iPads: Knopf „Nieten-Glücksrad". Ziehung erfolgt gewichtet auf dem Server, Bestand wird automatisch reduziert. Leerer Bestand = Segment fällt raus. Bisher <b>${w.stats.spins}</b> Drehs${w.stats.byLabel.length ? `: ${w.stats.byLabel.map((x) => `${esc(x.label)} ${x.n}×`).join(', ')}` : ''}.</p>
+    <form class="row" id="wheelSet" style="align-items:flex-end;margin-bottom:14px">
+      <label class="field"><span>Nieten pro Dreh</span><input class="input mono" name="n" type="number" min="1" max="100" value="${w.blanksPerSpin}" style="width:6rem"></label>
+      <button class="btn">Speichern</button></form>
+    <div class="table-wrap"><table><thead><tr><th>Segment</th><th>Gewichtung</th><th>Chance</th><th>Bestand</th><th>Farbe</th><th>Aktiv</th><th></th></tr></thead>
+    <tbody>${w.segments.map(seg).join('')}${seg(null)}</tbody></table></div>`;
+  $('#wheelSet').onsubmit = async (e) => { e.preventDefault(); await run(() => api('/api/admin/wheel/settings', { method: 'PUT', body: { blanksPerSpin: Number(e.target.n.value) } }), 'Gespeichert'); };
+  $('#wheelCard').onclick = async (e) => {
+    const tr = e.target.closest('tr[data-seg]'); if (!tr) return;
+    const sid = tr.dataset.seg;
+    if (e.target.closest('[data-del-seg]')) {
+      if (await confirmDlg('Segment löschen?', 'Das Segment verschwindet vom Glücksrad. Bisherige Drehs bleiben in der Statistik.', { okLabel: 'Löschen' })
+        && await run(() => api(`/api/admin/wheel/segments/${sid}`, { method: 'DELETE' }), 'Gelöscht')) loadWheelCard();
+      return;
+    }
+    if (!e.target.closest('[data-save-seg]')) return;
+    const body = { label: $('[name=label]', tr).value, weight: Number($('[name=weight]', tr).value), stock: $('[name=stock]', tr).value, color: $('[name=color]', tr).value, active: $('[name=active]', tr).checked };
+    if (await run(() => api(sid ? `/api/admin/wheel/segments/${sid}` : '/api/admin/wheel/segments', { method: sid ? 'PUT' : 'POST', body }), 'Segment gespeichert')) loadWheelCard();
+  };
 }
 
 // --- Update-Knopf -------------------------------------------------------------------
@@ -653,7 +775,7 @@ $('#tab-settings').addEventListener('click', async (e) => {
     return;
   }
   if (b.dataset.reset === 'testrun') {
-    if (!(await confirmDlg('Testdaten zurücksetzen?', 'Alle Lose werden wieder „offen", Preis-Tausche werden rückgängig gemacht, fehlende Exemplare zurückgesetzt und alle Protokolle (Ereignisse + Audit-Log) gelöscht. Preise, Farben, Sortier-Zonen und Zuweisungen bleiben. Nicht während der Veranstaltung!', { okLabel: 'Weiter' }))) return;
+    if (!(await confirmDlg('Testdaten zurücksetzen?', 'Alle Lose werden wieder „offen", Preis-Tausche werden rückgängig gemacht, fehlende Exemplare zurückgesetzt und alle Protokolle (Ereignisse, Audit-Log, Verkäufe, Glücksrad-Drehs, Geräteliste) gelöscht. Preise, Farben, Sortier-Zonen und Zuweisungen bleiben. Nicht während der Veranstaltung!', { okLabel: 'Weiter' }))) return;
     const r = await confirmDlg('Zweite Bestätigung', 'Das kann nicht rückgängig gemacht werden. Vorher am besten ein DB-Backup ziehen.', { word: true, pin: true, okLabel: 'Endgültig zurücksetzen' });
     if (r) await run(() => api('/api/admin/reset', { method: 'POST', body: { mode: 'testrun', confirm: r.word, pin: r.pin } }), (x) => `Zurückgesetzt: ${x.reset} Lose, ${x.swapsReverted} Tausch(e) rückgängig`);
     return;
@@ -670,7 +792,7 @@ $('#tab-settings').addEventListener('click', async (e) => {
 // ============================================================================
 // Router & Live
 // ============================================================================
-const tabs = { dashboard: renderDashboard, prizes: renderPrizes, tickets: renderTickets, assign: renderAssign, settings: renderSettings };
+const tabs = { dashboard: async () => { await renderDashboard(); afterDashboard(); }, prizes: renderPrizes, tickets: renderTickets, assign: renderAssign, settings: renderSettings };
 let current = null;
 
 async function route() {
@@ -691,9 +813,11 @@ $('#logoutBtn').addEventListener('click', logout);
   cache.colors = await api('/api/colors');
   route();
   live('staff', {
+    devices: (d) => { devState = d; devOffset = new Date(d.serverTime) - Date.now(); renderDevices(); },
+    sales: (x) => renderSales(x),
     stats: () => {
       // Nur passive Ansichten automatisch neu zeichnen (keine offenen Formulare überschreiben)
-      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm')) renderDashboard();
+      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm')) renderDashboard().then(afterDashboard);
       if (current === 'prizes' && !$('#prizeDlg').open) renderPrizes();
     },
   }, $('#live'));

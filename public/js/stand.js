@@ -1,4 +1,4 @@
-import { $, api, esc, toast, sound, confetti, live, onColor, colorShortcuts, fmtTime, ago, icon, logout, keepAwake } from './common.js';
+import { $, api, esc, toast, sound, confetti, live, onColor, colorShortcuts, fmtTime, ago, icon, logout, keepAwake, device, startHeartbeat } from './common.js';
 
 const MAX_DIGITS = 6;
 const state = {
@@ -19,7 +19,7 @@ const els = {
   colors: $('#colors'), ticket: $('#ticket'), tColor: $('#tColor'), tNum: $('#tNum'),
   check: $('#checkBtn'), result: $('#result'), pickups: $('#pickups'), pickCount: $('#pickCount'),
   history: $('#history'), barStats: $('#barStats'), live: $('#live'), sound: $('#soundBtn'),
-  station: $('#stationBtn'), sheet: $('#sheet'),
+  station: $('#stationBtn'), sheet: $('#sheet'), undoBar: $('#undoBar'), wheel: $('#wheelBtn'),
   consol: $('#consol'), consolDots: $('#consolDots'), consolCount: $('#consolCount'),
 };
 
@@ -113,6 +113,7 @@ async function check() {
   state.busy = true;
   try {
     const r = await api('/api/redeem', { method: 'POST', body: { colorId: state.colorId, number: Number(state.number) } });
+    device.mark();
     state.number = '';
     renderTicket();
     showResult(r);
@@ -161,6 +162,7 @@ function showResult(r) {
     </div>`;
     sound.play('blank');
     pushHistory('blank', t);
+    offerUndo(t, 'blank');
   }
 
   if (r.result === 'repeat') {
@@ -254,10 +256,12 @@ function renderStation() {
 }
 
 function pickStation() {
-  openSheet(`<h2>An welcher Kasse steht dieses iPad?</h2>
+  openSheet(`<div class="mode-pick"><button class="is-on" disabled>🎁 Preis-Ausgabe</button><button data-mode="verkauf">💶 Los-Verkauf</button></div>
+    <h2>An welcher Kasse steht dieses iPad?</h2>
     <p class="muted">Wird im Abschlussbericht pro Kasse ausgewertet.</p>
     <div class="station-grid">${[1, 2, 3, 4, 5].map((n) => `<button class="station-pick ${n === state.station ? 'is-on' : ''}" data-st="${n}">${n}</button>`).join('')}</div>
     ${state.station ? '<button class="btn btn--ghost" data-close>Abbrechen</button>' : ''}`, (e) => {
+    if (e.target.closest('[data-mode]')) { localStorage.setItem('tombola.mode', 'verkauf'); location.href = '/verkauf'; return; }
     const n = Number(e.target.closest('[data-st]')?.dataset.st);
     if (n) { state.station = n; localStorage.setItem('tombola.station', n); renderStation(); closeSheet(); toast(`Dieses iPad ist jetzt Kasse ${n}`); }
     else if (e.target.closest('[data-close]')) closeSheet();
@@ -340,6 +344,106 @@ async function swapFlow(t) {
   draw();
 }
 
+// --- 30-Sekunden-Undo ("Letzte Buchung korrigieren") ------------------------------
+const UNDO_MS = 30000;
+let undoTimer = null;
+function offerUndo(t, kind) {
+  clearInterval(undoTimer);
+  const until = Date.now() + UNDO_MS;
+  const draw = () => {
+    const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    if (!left) return hideUndo();
+    els.undoBar.innerHTML = `<button class="undo-bar__btn" data-undo>${icon.undo}<span><b>Letzte Buchung rückgängig machen</b>
+      <small>${kind === 'blank' ? 'Niete' : 'Ausgegeben'}: <i style="background:${esc(t.color_hex)}"></i>${esc(t.color_name)} ${t.number}${t.prize_title && kind !== 'blank' ? ` · ${esc(t.prize_title)}` : ''}</small></span>
+      <em class="mono">${left}s</em></button><i class="undo-bar__time" style="width:${((until - Date.now()) / UNDO_MS) * 100}%"></i>`;
+  };
+  els.undoBar.hidden = false;
+  els.undoBar.dataset.id = t.id; els.undoBar.dataset.kind = kind;
+  els.undoBar._ticket = t;
+  draw();
+  undoTimer = setInterval(draw, 250);
+}
+function hideUndo() { clearInterval(undoTimer); els.undoBar.hidden = true; els.undoBar.innerHTML = ''; }
+els.undoBar.addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-undo]')) return;
+  const t = els.undoBar._ticket; const kind = els.undoBar.dataset.kind;
+  try {
+    await api(`/api/tickets/${t.id}/undo`, { method: 'POST' });
+    device.mark();
+    if (kind === 'blank' && state.settings.consolationEnabled && state.blanks > 0) {
+      state.blanks -= 1; sessionStorage.setItem('tombola.blanks', state.blanks); renderConsol();
+    }
+    if (state.result?.ticket?.id === t.id) closeResult();
+    hideUndo();
+    sound.play('tap');
+    toast(`${t.color_name} ${t.number} korrigiert – Los ist wieder offen`);
+    pushHistory('undo', t);
+    loadPickups();
+  } catch (ex) { sound.play('error'); toast(ex.message, 'error'); }
+});
+
+// --- Nieten-Glücksrad ---------------------------------------------------------------
+let wheelCfg = { blanksPerSpin: 10, segments: [] };
+function wheelSvg(segs) {
+  const n = segs.length; const a = 360 / n; const R = 100;
+  const pt = (deg) => [R + R * Math.sin((deg * Math.PI) / 180), R - R * Math.cos((deg * Math.PI) / 180)];
+  return `<svg viewBox="0 0 200 200" class="wheel__svg">${segs.map((sg, i) => {
+    const [x1, y1] = pt(i * a); const [x2, y2] = pt((i + 1) * a);
+    const mid = i * a + a / 2;
+    const dark = onColor(sg.color) === '#fff';
+    return `<path d="M100 100 L${x1} ${y1} A100 100 0 ${a > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${esc(sg.color)}" stroke="#16130E" stroke-width="1.2"/>
+      <text x="100" y="24" transform="rotate(${mid} 100 100)" text-anchor="middle" font-size="${n > 8 ? 7 : 9}" font-weight="800" fill="${dark ? '#fff' : '#16130E'}">${esc(sg.label.length > 16 ? sg.label.slice(0, 15) + '…' : sg.label)}</text>`;
+  }).join('')}<circle cx="100" cy="100" r="13" fill="#16130E"/><circle cx="100" cy="100" r="6" fill="#FFC531"/></svg>`;
+}
+let wheelRot = 0;
+async function openWheel() {
+  try { wheelCfg = await api('/api/wheel'); } catch (e) { return toast(e.message, 'error'); }
+  const segs = wheelCfg.segments.filter((sg) => sg.weight > 0 && (sg.stock === null || sg.stock > 0));
+  if (!segs.length) return toast('Glücksrad ist leer – Bestand im Admin auffüllen', 'error');
+  const have = state.settings.consolationEnabled ? state.blanks : null;
+  openSheet(`<div class="wheel">
+      <h2>Nieten-Glücksrad</h2>
+      <p class="muted"><b>${wheelCfg.blanksPerSpin} Nieten = 1 Dreh.</b> Nieten-Lose einsammeln, dann drehen.${have !== null ? ` Zähler an diesem iPad: <b>${have}</b>` : ''}</p>
+      <div class="wheel__stage"><div class="wheel__pointer"></div><div class="wheel__rotor" style="transform:rotate(${wheelRot}deg)">${wheelSvg(segs)}</div></div>
+      <div class="wheel__result" aria-live="assertive"></div>
+      <div class="sheet__actions"><button class="btn btn--ghost btn--xl" data-close>Schließen</button><button class="btn btn--primary btn--xl" data-spin>Drehen!</button></div>
+    </div>`, async (e) => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    const b = e.target.closest('[data-spin]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try {
+      const res = await api('/api/wheel/spin', { method: 'POST', body: { deviceName: deviceName() } });
+      device.mark();
+      const idx = Math.max(0, segs.findIndex((sg) => sg.id === res.segmentId));
+      const a = 360 / segs.length;
+      const jitter = (Math.random() - 0.5) * a * 0.6;
+      const target = 360 - (idx * a + a / 2) + jitter;
+      wheelRot += 360 * 6 + ((target - (wheelRot % 360)) + 360) % 360;
+      const rotor = $('.wheel__rotor', els.sheet);
+      rotor.style.transform = `rotate(${wheelRot}deg)`;
+      tick(4600);
+      setTimeout(() => {
+        const out = $('.wheel__result', els.sheet); if (!out) return;
+        out.innerHTML = `<b class="${res.nothing ? 'is-nothing' : ''}">${esc(res.label)}</b>`;
+        if (res.nothing) sound.play('blank');
+        else { sound.play('win'); confetti({ count: 140, colors: ['#FFC531', '#16130E', '#2BA84A'] }); }
+        if (state.settings.consolationEnabled && state.blanks >= wheelCfg.blanksPerSpin) {
+          state.blanks -= wheelCfg.blanksPerSpin; sessionStorage.setItem('tombola.blanks', state.blanks); renderConsol();
+        }
+        b.disabled = false; b.textContent = 'Nochmal drehen';
+      }, 4700);
+    } catch (ex) { sound.play('error'); toast(ex.message, 'error'); b.disabled = false; }
+  });
+}
+// Klick-Geräusch während das Rad läuft (wird langsamer)
+function tick(total) {
+  let t = 0; let gap = 40;
+  const step = () => { if (t > total - 300) return; sound.play('tap'); t += gap; gap *= 1.09; setTimeout(step, gap); };
+  step();
+}
+const deviceName = () => (state.station ? `Ausgabe Kasse ${state.station}` : 'Ausgabe');
+
 function closeResult() {
   state.result = null;
   els.result.hidden = true;
@@ -357,7 +461,8 @@ async function resultAction(act) {
     if (act === 'swap') return swapFlow(t);
     if (act === 'issue') {
       if (needsCheck(t)) { const nt = await approveTicket(t); if (nt) rerenderWin(nt); return; }
-      await api(`/api/tickets/${t.id}/issue`, { method: 'POST' });
+      const it = await api(`/api/tickets/${t.id}/issue`, { method: 'POST' });
+      device.mark(); offerUndo(it, 'issued');
       toast(`${t.color_name} ${t.number}: ${t.prize_title} ausgegeben`);
       pushHistory('issued', t);
       loadPickups();
@@ -367,6 +472,7 @@ async function resultAction(act) {
       if (state.result.result === 'blank' && state.settings.consolationEnabled && state.blanks > 0) {
         state.blanks -= 1; sessionStorage.setItem('tombola.blanks', state.blanks); renderConsol();
       }
+      if (els.undoBar.dataset.id === String(t.id)) hideUndo();
       toast(`${t.color_name} ${t.number} zurückgenommen – wieder offen`);
       pushHistory('undo', t);
     }
@@ -395,13 +501,14 @@ els.pickups.addEventListener('click', async (e) => {
   try {
     const cur = state.pickups.find((p) => p.id === Number(id));
     if (cur && needsCheck(cur) && !(await approveTicket(cur))) return;
-    const t = await api(`/api/tickets/${id}/issue`, { method: 'POST' }); toast(`${t.prize_title} ausgegeben`); pushHistory('issued', t); loadPickups();
+    const t = await api(`/api/tickets/${id}/issue`, { method: 'POST' }); device.mark(); offerUndo(t, 'issued'); toast(`${t.prize_title} ausgegeben`); pushHistory('issued', t); loadPickups();
   }
   catch (ex) { toast(ex.message, 'error'); }
 });
 $('#consolReset').addEventListener('click', () => { state.blanks = 0; sessionStorage.setItem('tombola.blanks', 0); renderConsol(); toast('Nieten-Zähler zurückgesetzt'); });
 $('#logoutBtn').addEventListener('click', logout);
 els.station.addEventListener('click', pickStation);
+els.wheel.addEventListener('click', openWheel);
 els.sheet.addEventListener('click', (e) => {
   if (e.target === els.sheet) return closeSheet();
   state.modal?.onClick?.(e);
@@ -445,8 +552,10 @@ function flash(k) {
 (async function init() {
   $('#numpad [data-k="del"]').innerHTML = icon.del;
   $('#logoutBtn').innerHTML = icon.logout;
+  if (localStorage.getItem('tombola.mode') === 'verkauf') { location.replace('/verkauf'); return; }
   renderSound();
   sound.unlockOnTouch();
+  startHeartbeat(() => ({ name: deviceName(), mode: 'ausgabe', station: state.station }));
   keepAwake();
   const [settings, colors, me, stats] = await Promise.all([api('/api/settings'), api('/api/colors'), api('/api/me'), api('/api/stats')]);
   state.settings = settings;

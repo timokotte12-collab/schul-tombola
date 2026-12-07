@@ -197,6 +197,10 @@ function undo(ticketId, role, station = null) {
   db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
     issued_station = NULL, approved_at = NULL, approved_by = NULL WHERE id = ?`).run(t.id);
   log('undo', { role, station, ticketId: t.id, prizeId: t.prize_id, details: { previous: t.status } });
+  db.prepare(`INSERT INTO audit_logs (action, station, ticket_id, ticket_label, old_prize_id, old_title, actor, note)
+    VALUES ('undo', ?, ?, ?, ?, ?, ?, ?)`).run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title,
+    role === 'admin' ? 'Admin' : `Ausgabe${station ? ` Kasse ${station}` : ''}`,
+    `Buchung zurückgenommen (vorher: ${{ won: 'Gewinn', issued: 'ausgegeben', blank: 'Niete' }[t.status] || t.status}) – Los wieder offen`);
   changed();
   return getTicket(t.id);
 }

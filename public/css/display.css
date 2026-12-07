@@ -202,3 +202,13 @@
 .d-head { grid-row: 1; } .rush { grid-row: 2; } .d-main { grid-row: 3; } .d-foot { grid-row: 4; }
 .pcard.is-gone .pcard__body, .pcard.is-gone .pcard__img { opacity: .3; }
 .pcard.is-gone::after { inset: auto; top: 50%; left: 50%; translate: -50% -50%; padding: .15em .6em; background: var(--stage); border: .2vw solid var(--gold); border-radius: .5vw; }
+
+/* --- Soundboard-Steuerung (nur bei Mausbewegung sichtbar) --------------------- */
+.d-audio { position: fixed; left: 1.2vw; bottom: 5.5vw; z-index: 6; display: flex; align-items: center; gap: .6vw; padding: .4vw .8vw; border-radius: 999px; background: rgb(29 25 19 / .92); border: 2px solid var(--stage-3); opacity: 0; transition: opacity .3s; }
+.display:hover .d-audio, .d-audio:focus-within { opacity: 1; }
+.d-audio button { background: none; border: 0; font-size: max(18px, 1.4vw); cursor: pointer; }
+.d-audio input { width: max(120px, 9vw); accent-color: var(--gold); }
+.sfx-flash { position: fixed; right: 2vw; top: 7vw; z-index: 90; font-size: 6vw; opacity: 0; pointer-events: none; }
+.sfx-flash.is-on { animation: sfx 2.4s var(--ease-out); }
+@keyframes sfx { 0% { opacity: 0; transform: scale(.4) rotate(-15deg); } 15% { opacity: 1; transform: scale(1.15); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-2vw); } }
+.d-start.is-quiet { opacity: 0; transition: opacity .3s; } .display:hover .d-start.is-quiet { opacity: 1; }

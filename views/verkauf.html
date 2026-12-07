@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Los-Verkauf">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#16130E">
+  <title>Los-Verkauf · Tombola</title>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/verkauf.css">
+</head>
+<body class="pos">
+  <header class="pos-top">
+    <div class="pos-top__row">
+      <span class="pos-dot" id="live" title="Verbindung"></span>
+      <button class="pos-chip" id="deviceBtn">Verkauf ?</button>
+      <span class="pos-spacer"></span>
+      <button class="pos-icon" id="sumBtn" aria-label="Kassensturz anzeigen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="pos-chip pos-chip--ghost" id="clearBtn">Leeren</button>
+    </div>
+    <div class="pos-cart" aria-live="polite">
+      <div><b class="mono" id="cartCount">0</b><span>Lose</span></div>
+      <div class="pos-cart__sum"><b class="mono" id="cartSum">0,00 €</b><span>zu zahlen</span></div>
+    </div>
+    <button class="pos-void" id="voidBtn" hidden></button>
+  </header>
+
+  <main class="pos-packs" id="packs" aria-label="Los-Pakete"></main>
+
+  <footer class="pos-pay">
+    <div class="pos-cash" id="cash" role="group" aria-label="Gegeben">
+      <button data-cash="exact">Passend</button><button data-cash="500">5 €</button><button data-cash="1000">10 €</button><button data-cash="2000">20 €</button><button data-cash="5000">50 €</button>
+    </div>
+    <div class="pos-change">
+      <label class="pos-given"><span>Gegeben</span><input id="given" inputmode="decimal" autocomplete="off" placeholder="Gegeben" enterkeyhint="done" aria-label="Gegebener Betrag"><em>€</em></label>
+      <div class="pos-change__out" id="changeOut"><span>Rückgeld</span><b class="mono" id="change">–</b></div>
+    </div>
+    <button class="pos-go" id="goBtn" disabled>Verkauf abschließen</button>
+  </footer>
+
+  <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>
+  <script type="module" src="/js/verkauf.js"></script>
+</body>
+</html>

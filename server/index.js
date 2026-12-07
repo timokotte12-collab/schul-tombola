@@ -12,6 +12,8 @@ const events = require('./events');
 const T = require('./tombola');
 const X = require('./export');
 const updater = require('./update');
+const E = require('./extras');
+const QRCode = require('qrcode');
 
 auth.ensurePins();
 const demo = require('./demo');
@@ -56,6 +58,16 @@ const page = (file) => (req, res) => res.sendFile(path.join(views, file), { head
 app.get('/', (req, res) => res.redirect(req.role === 'admin' ? '/admin' : '/stand'));
 app.get('/login', page('login.html'));
 app.get('/display', page('display.html'));
+app.get('/live', page('live.html'));
+app.get('/verkauf', auth.requirePage('stand'), page('verkauf.html'));
+// A4-Schild mit lokal erzeugtem QR-Code auf /live (Server-URL aus dem Request)
+app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
+  try {
+    const url = `${req.protocol}://${req.get('host')}/live`;
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#16130E', light: '#FFFFFF' } });
+    res.type('html').send(X.qrSignHtml(url, svg));
+  } catch (e) { next(e); }
+});
 app.get('/stand', auth.requirePage('stand'), page('stand.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
 app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
@@ -121,6 +133,15 @@ const station = (req) => { const n = Number(req.get('X-Station')); return Number
 const adminPin = (req) => { try { auth.checkAdminPin(req, req.body?.pin); } catch (e) { throw new T.AppError(e.message, e.status); } };
 
 stand.get('/rush', wrap(() => T.rushState()));
+// Geräte-Heartbeat
+stand.post('/heartbeat', wrap((req) => E.heartbeat(req.body, req.get('user-agent'))));
+// Glücksrad
+stand.get('/wheel', wrap(() => E.wheelConfig()));
+stand.post('/wheel/spin', wrap((req) => { const r = E.spin(station(req), req.body?.deviceName); T.changed(); return r; }));
+// Verkaufs-Kasse
+stand.get('/sales/config', wrap((req) => ({ packages: E.getPackages(), mine: E.deviceTotal(req.query.device) })));
+stand.post('/sales', wrap((req) => { const s = E.createSale(req.body); return { sale: s, mine: E.deviceTotal(req.body.deviceId) }; }));
+stand.post('/sales/:id/void', wrap((req) => { E.voidSale(id(req), req.body?.deviceId, req.role); return { ok: true, mine: E.deviceTotal(req.body?.deviceId) }; }));
 stand.post('/redeem', wrap((req) => T.redeem(req.body, req.role, station(req))));
 stand.post('/tickets/:id/issue', wrap((req) => T.issue(id(req), req.role, station(req))));
 stand.post('/tickets/:id/approve', wrap((req) => { adminPin(req); return T.approve(id(req), req.role, station(req)); }));
@@ -165,6 +186,27 @@ admin.put('/prizes/:id', upload, (req, res, next) => {
 admin.delete('/prizes/:id', wrap((req) => { removeUploads(T.deletePrize(id(req))); return { ok: true }; }));
 admin.post('/prizes/:id/found', wrap((req) => { T.markFound(id(req)); return { ok: true }; }));
 admin.get('/audit', wrap(() => T.auditLog()));
+
+// Geräte-Monitor
+admin.get('/devices', wrap(() => E.listDevices()));
+admin.delete('/devices/:id', wrap((req) => { E.forgetDevice(req.params.id); return { ok: true }; }));
+// Verkauf
+admin.get('/sales', wrap(() => ({ ...E.salesSummary(), packages: E.getPackages() })));
+admin.put('/sales/packages', wrap((req) => E.setPackages(req.body.packages)));
+admin.post('/sales/:id/void', wrap((req) => E.voidSale(id(req), null, 'admin')));
+// Glücksrad
+admin.get('/wheel', wrap(() => ({ ...E.wheelConfig(), segments: E.listSegments(true), stats: E.wheelStats() })));
+admin.put('/wheel/settings', wrap((req) => { E.setBlanksPerSpin(req.body.blanksPerSpin); return { ok: true }; }));
+admin.post('/wheel/segments', wrap((req) => ({ id: E.saveSegment(null, req.body) })));
+admin.put('/wheel/segments/:id', wrap((req) => { E.saveSegment(id(req), req.body); return { ok: true }; }));
+admin.delete('/wheel/segments/:id', wrap((req) => { E.deleteSegment(id(req)); return { ok: true }; }));
+// Soundboard -> Beamer
+const SOUNDS = ['drumroll', 'fanfare', 'gong', 'trombone'];
+admin.post('/sound', wrap((req) => {
+  if (!SOUNDS.includes(req.body?.name)) throw new T.AppError('Unbekannter Sound');
+  events.send('sound', { name: req.body.name, at: Date.now() }, 'public');
+  return { ok: true, listeners: events.count() };
+}));
 
 // Endspurt-Modus
 admin.get('/rush', wrap(() => T.rushState()));
@@ -240,7 +282,7 @@ admin.get('/backup', async (req, res, next) => {
 admin.post('/reset', wrap((req) => {
   const { mode, confirm } = req.body;
   if (confirm !== 'ZURÜCKSETZEN') throw new T.AppError('Bitte Bestätigungswort korrekt eingeben');
-  if (mode === 'testrun' || mode === 'redemptions') { adminPin(req); return T.resetRedemptions(); }
+  if (mode === 'testrun' || mode === 'redemptions') { adminPin(req); E.resetExtras(); return T.resetRedemptions(); }
   if (mode === 'demo') { adminPin(req); return demo.loadDemo(); }
   if (mode === 'all') { removeUploads(T.wipeAll()); return { ok: true }; }
   throw new T.AppError('Unbekannter Modus');

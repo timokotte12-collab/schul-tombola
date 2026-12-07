@@ -53,6 +53,67 @@ const MIGRATIONS = [
       ins.run('rush_text', 'ENDSPURT! Jetzt noch die letzten Lose sichern – noch {hauptpreise} Hauptpreise im Topf!');
     },
   },
+  {
+    version: 2,
+    name: 'Geräte-Monitor, Verkaufs-Kasse, Glücksrad',
+    up(db) {
+      // Geräte-Telemetrie (Heartbeat alle 15 s)
+      db.exec(`CREATE TABLE IF NOT EXISTS devices (
+        id           TEXT PRIMARY KEY,               -- zufällige Geräte-ID aus localStorage
+        name         TEXT NOT NULL DEFAULT '',
+        mode         TEXT NOT NULL DEFAULT 'ausgabe', -- ausgabe | verkauf | admin | display
+        station      INTEGER,
+        battery      REAL,                           -- 0..1, NULL = Browser liefert nichts
+        charging     INTEGER,
+        last_seen    TEXT NOT NULL,
+        last_action  TEXT,
+        user_agent   TEXT
+      )`);
+
+      // Verkaufs-Kasse
+      db.exec(`CREATE TABLE IF NOT EXISTS sales_logs (
+        id            INTEGER PRIMARY KEY,
+        ts            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        device_id     TEXT,
+        device_name   TEXT,
+        tickets       INTEGER NOT NULL CHECK (tickets > 0),
+        amount_cents  INTEGER NOT NULL CHECK (amount_cents >= 0),
+        given_cents   INTEGER,
+        change_cents  INTEGER,
+        items         TEXT,                          -- JSON [{count, price_cents, qty}]
+        voided_at     TEXT
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_sales_device ON sales_logs(device_id)');
+
+      // Glücksrad
+      db.exec(`CREATE TABLE IF NOT EXISTS wheel_segments (
+        id          INTEGER PRIMARY KEY,
+        label       TEXT NOT NULL,
+        weight      INTEGER NOT NULL DEFAULT 1 CHECK (weight >= 0),
+        stock       INTEGER,                         -- NULL = unbegrenzt
+        color       TEXT NOT NULL DEFAULT '#FFC531',
+        sort_order  INTEGER NOT NULL DEFAULT 0,
+        active      INTEGER NOT NULL DEFAULT 1
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS wheel_spins (
+        id          INTEGER PRIMARY KEY,
+        ts          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        station     INTEGER,
+        device_name TEXT,
+        segment_id  INTEGER REFERENCES wheel_segments(id) ON DELETE SET NULL,
+        label       TEXT NOT NULL
+      )`);
+      if (!db.prepare('SELECT COUNT(*) n FROM wheel_segments').get().n) {
+        const ins = db.prepare('INSERT INTO wheel_segments (label, weight, stock, color, sort_order) VALUES (?,?,?,?,?)');
+        [['Süßigkeit', 4, 100, '#FFC531'], ['Gratis-Los', 1, 30, '#2BA84A'], ['Getränkegutschein', 2, 40, '#2F6FED'], ['Leider nichts', 3, null, '#8C836F']]
+          .forEach(([l, w, st, c], i) => ins.run(l, w, st, c, i));
+      }
+
+      const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?,?)');
+      ins.run('wheel_blanks_per_spin', '10');
+      ins.run('sale_packages', JSON.stringify([{ count: 1, price_cents: 100 }, { count: 6, price_cents: 500 }, { count: 15, price_cents: 1000 }]));
+    },
+  },
 ];
 
 function migrate(db, dataDir) {

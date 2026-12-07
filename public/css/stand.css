@@ -313,3 +313,42 @@ html:has(.stand) { overscroll-behavior: none; }
 .swap-where { text-align: right; display: grid; justify-items: end; gap: 2px; }
 .swap-where em { font-style: normal; font-family: var(--f-mono); font-weight: 800; font-size: .85rem; }
 .swap-list .empty { padding: 12px; color: var(--ink-2); }
+
+/* --- 30-Sekunden-Undo ------------------------------------------------------- */
+.undo-bar {
+  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 70;
+  width: min(720px, calc(100% - 32px)); border: 3px solid var(--ink); border-radius: 18px; overflow: hidden;
+  background: var(--paper); box-shadow: 6px 6px 0 var(--ink); animation: undo-in .35s var(--ease-spring);
+}
+.undo-bar[hidden] { display: none; }
+@keyframes undo-in { from { transform: translateY(140%); } }
+.undo-bar__btn {
+  width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 18px; min-height: 72px;
+  background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: var(--ink); touch-action: manipulation;
+}
+.undo-bar__btn svg { width: 32px; height: 32px; flex: none; color: var(--danger); }
+.undo-bar__btn span { flex: 1; display: grid; }
+.undo-bar__btn b { font-size: 1.2rem; }
+.undo-bar__btn small { font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.undo-bar__btn small i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.undo-bar__btn em { font-style: normal; font-weight: 800; font-size: 1.3rem; }
+.undo-bar__btn:active { background: var(--paper-2); }
+.undo-bar__time { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--danger); transition: width .25s linear; }
+
+/* --- Modus-Wahl & Glücksrad --------------------------------------------------- */
+.mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.mode-pick button { min-height: 56px; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper-2); font: 800 1rem var(--f-sans, inherit); cursor: pointer; color: var(--ink); }
+.mode-pick button.is-on { background: var(--ink); color: var(--gold); opacity: 1; }
+.wheel-btn { background: var(--gold); }
+.wheel { display: grid; gap: 10px; }
+.wheel__stage { position: relative; width: min(440px, 72vw, 44vh); aspect-ratio: 1; margin: 8px auto; }
+.wheel__rotor { width: 100%; height: 100%; border-radius: 50%; border: 6px solid var(--ink); box-shadow: 6px 6px 0 var(--ink);
+  transition: transform 4.6s cubic-bezier(.12, .7, .08, 1); will-change: transform; background: var(--ink); }
+.wheel__svg { width: 100%; height: 100%; display: block; }
+.wheel__pointer { position: absolute; top: -14px; left: 50%; translate: -50% 0; z-index: 2; width: 0; height: 0;
+  border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 36px solid var(--danger); filter: drop-shadow(2px 3px 0 var(--ink)); }
+.wheel__result { min-height: 64px; display: grid; place-items: center; }
+.wheel__result b { font-size: clamp(1.8rem, 5vw, 2.8rem); font-stretch: 80%; padding: 4px 18px; border: 3px solid var(--ink); border-radius: 14px; background: var(--gold); animation: res-in .5s var(--ease-spring); }
+.wheel__result b.is-nothing { background: var(--paper-2); }
+.sheet__card:has(.wheel) { width: min(640px, 100%); }
+@media (prefers-reduced-motion: reduce) { .wheel__rotor { transition-duration: 1.2s; } }

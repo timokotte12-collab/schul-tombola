@@ -68,6 +68,16 @@ npm run demo -- --reset   # Demo-Daten neu erzeugen
 
 Die Demo enthält 4 Farben × 100 Lose, 13 Preise mit Sponsoren, Preis-Tags und Sortier-Zonen sowie 60 simulierte Einlösungen an Kasse 1–5. Alle Hauptpreise sind noch im Topf (Rot 77 = E-Bike). Die PINs stehen im Demo-Modus auf der Anmeldeseite – **nie mit `DEMO=1` produktiv betreiben**. Im Admin gibt es außerdem Einstellungen → Gefahrenzone → „Demo-Daten laden" (ersetzt alle Daten).
 
+## Los-Verkauf, Glücksrad, Soundboard, Live-Check
+
+- **Los-Verkauf am Handy:** `/verkauf` öffnen (Stand-PIN), Verkaufs-Kasse 1–9 wählen, über Teilen → „Zum Home-Bildschirm" als Vollbild-App. Pakete/Staffelpreise unter Admin → Einstellungen → „Los-Verkauf: Pakete". Preise rechnet immer der Server. Storno am Handy 10 s per Knopf (serverseitig bis 60 s), danach nur im Admin. Das Auge oben zeigt den Kassensturz des Geräts.
+- **Modus pro Gerät:** In der Kassen-Auswahl oben „Preis-Ausgabe" oder „Los-Verkauf" tippen – das Gerät merkt sich den Modus.
+- **Letzte Buchung rückgängig:** Nach „Ausgegeben" oder „Niete" erscheint am iPad 30 s lang unten ein Korrektur-Knopf. Jede Korrektur steht im Audit-Log und im Abschlussbericht.
+- **Nieten-Glücksrad:** Knopf oben am Ausgabe-iPad. Segmente (Gewichtung, Bestand, Farbe) und „Nieten pro Dreh" im Admin → Einstellungen.
+- **Geräte-Monitor:** Übersicht oben – grün = Signal in den letzten 30 s, rot = offline. Akku nur, wo der Browser ihn verrät (Chrome/Edge/Android). **Safari auf iPad/iPhone liefert keinen Akkustand** (Apple-Einschränkung), dort steht „k. A.".
+- **Soundboard:** Übersicht → 4 Knöpfe, Ton kommt am Beamer-PC. Dort einmal „Audio aktivieren" klicken; Lautstärke/Stumm erscheinen unten links bei Mausbewegung. Die Töne werden im Browser erzeugt, es gibt keine Sound-Dateien.
+- **QR-Schild:** Übersicht → „QR-Code-Schild drucken" (A4). Der QR-Code zeigt auf `/live` unter der Adresse, mit der du den Admin gerade geöffnet hast. Öffne den Admin deshalb über die Adresse, die auch Besucher-Handys erreichen.
+
 ## Kassen, Vier-Augen-Check, Notfall-Tausch
 
 - **Kasse 1–5:** Jedes iPad fragt beim ersten Start, welche Kasse es ist (oben rechts änderbar). Einlösungen und Ausgaben werden pro Kasse gezählt und im Abschlussbericht aufgeschlüsselt.
