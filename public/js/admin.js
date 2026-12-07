@@ -505,6 +505,10 @@ async function renderSettings() {
         </form>
       </section>
 
+      <section class="card update-card" id="updateCard">
+        <h2>Update</h2><p class="muted">Version wird geprüft …</p>
+      </section>
+
       <section class="card card--danger">
         <h2>Gefahrenzone</h2><p class="muted">Für Testläufe vor der Veranstaltung. Vorher ein DB-Backup ziehen (Übersicht).</p>
         <div class="stack">
@@ -513,6 +517,58 @@ async function renderSettings() {
         </div>
       </section>
     </div>`;
+  loadUpdate();
+}
+
+// --- Update-Knopf -------------------------------------------------------------------
+const shortSha = (s) => (s ? s.slice(0, 7) : '–');
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+let updatePoll = null;
+
+async function loadUpdate() {
+  const card = $('#updateCard'); if (!card) return;
+  let u;
+  try { u = await api('/api/admin/update'); } catch (e) { card.innerHTML = `<h2>Update</h2><p class="notice">${esc(e.message)}</p>`; return; }
+  const running = u.pending || u.state === 'running';
+  const latestInfo = u.latest?.error ? `<span class="muted">GitHub nicht erreichbar (${esc(u.latest.error)})</span>`
+    : u.latest ? `<span class="mono">${shortSha(u.latest.sha)}</span> · ${fmtDate(u.latest.date)}<br><small class="muted">${esc(u.latest.message)}</small>` : '<span class="muted">kein Repo hinterlegt</span>';
+  card.innerHTML = `
+    <h2>Update</h2>
+    <p class="muted">Holt die neueste Version von GitHub${u.repo ? ` (<span class="mono">${esc(u.repo)}</span>)` : ''} und startet die App neu. Daten und PINs bleiben erhalten. Dauert ca. 1–2 Minuten.</p>
+    <dl class="update-info">
+      <dt>Installiert</dt><dd><span class="mono">${shortSha(u.current.sha)}</span> · ${fmtDate(u.current.date)}</dd>
+      <dt>Auf GitHub</dt><dd>${latestInfo}</dd>
+    </dl>
+    ${running ? '<p class="notice">Update läuft … die Seite lädt danach automatisch neu.</p>'
+      : u.state === 'failed' ? '<p class="notice" style="background:#F9D5D9">Letztes Update ist fehlgeschlagen – Protokoll unten prüfen.</p>'
+      : u.available ? '<p class="notice">Eine neue Version ist verfügbar.</p>'
+      : u.latest?.sha ? '<p class="notice notice--ok">Du bist auf dem neuesten Stand.</p>' : ''}
+    ${!u.supported ? '<p class="notice">Auf diesem Server noch nicht eingerichtet: einmal in der Container-Konsole <span class="mono">cd /root/schul-tombola && git pull && bash deploy/install.sh</span> ausführen.</p>' : ''}
+    <div class="row" style="margin-top:14px">
+      <button class="btn ${u.available ? 'btn--primary' : ''}" data-update ${!u.supported || running ? 'disabled' : ''}>${running ? 'Update läuft …' : u.available ? 'Jetzt aktualisieren' : 'Trotzdem neu installieren'}</button>
+      <button class="btn btn--ghost btn--sm" data-update-refresh>Erneut prüfen</button>
+    </div>
+    ${u.log ? `<details style="margin-top:14px"${u.state === 'failed' ? ' open' : ''}><summary><b>Protokoll</b></summary><pre class="update-log">${esc(u.log)}</pre></details>` : ''}`;
+  if (running && !updatePoll) watchUpdate(u.current.sha);
+}
+
+function watchUpdate(fromSha) {
+  const started = Date.now();
+  updatePoll = setInterval(async () => {
+    if (Date.now() - started > 15 * 60e3) { clearInterval(updatePoll); updatePoll = null; return; }
+    try {
+      const u = await api('/api/admin/update');
+      if (u.state === 'ok' && !u.pending && u.current.sha !== fromSha) {
+        clearInterval(updatePoll); updatePoll = null;
+        toast('Update installiert – Seite lädt neu');
+        setTimeout(() => location.reload(), 1500);
+      } else if (u.state === 'failed' && !u.pending) {
+        clearInterval(updatePoll); updatePoll = null;
+        toast('Update fehlgeschlagen', 'error', 6000);
+        if (current === 'settings') loadUpdate();
+      }
+    } catch { /* Server startet gerade neu */ }
+  }, 3000);
 }
 
 $('#tab-settings').addEventListener('submit', async (e) => {
@@ -539,6 +595,13 @@ $('#tab-settings').addEventListener('click', async (e) => {
     const row = b.closest('tr'); const id = row.dataset.cat;
     const body = { name: $('[name=name]', row).value, rank: Number($('[name=rank]', row).value), show_on_display: $('[name=show_on_display]', row).checked };
     if (await run(() => api(id ? `/api/admin/categories/${id}` : '/api/admin/categories', { method: id ? 'PUT' : 'POST', body }), 'Kategorie gespeichert')) renderSettings();
+  }
+  if ('updateRefresh' in b.dataset) return loadUpdate();
+  if ('update' in b.dataset) {
+    if (!(await confirmDlg('Jetzt aktualisieren?', 'Die App startet dabei neu und ist ca. 1–2 Minuten nicht erreichbar. Nicht während des laufenden Verkaufs am Stand ausführen.', { okLabel: 'Aktualisieren' }))) return;
+    const before = (await api('/api/admin/update')).current.sha;
+    if (await run(() => api('/api/admin/update', { method: 'POST' }), 'Update gestartet')) { loadUpdate(); watchUpdate(before); }
+    return;
   }
   if (b.dataset.delCat) { if (await run(() => api(`/api/admin/categories/${b.dataset.delCat}`, { method: 'DELETE' }), 'Kategorie gelöscht')) renderSettings(); }
   if (b.dataset.reset) {

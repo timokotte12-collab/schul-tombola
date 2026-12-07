@@ -1,0 +1,9 @@
+[Unit]
+Description=Schul-Tombola: Update aus Git einspielen
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tombola-update
+TimeoutStartSec=15min

@@ -34,7 +34,9 @@ Datenmodell: [schema.sql](schema.sql) (Farben, Kategorien, Preise mit Anzahl, Lo
    Das Skript installiert Node.js 22 LTS, legt den Benutzer `tombola` an, kopiert die App nach `/opt/tombola`, Daten nach `/var/lib/tombola`, erzeugt `/etc/tombola/tombola.env` mit zufälligen PINs (werden am Ende angezeigt) und richtet den systemd-Dienst `tombola` ein (startet nach Container-Neustart automatisch).
 4. Aufrufen: `http://<CT-IP>:3000/admin`
 
-**Update:** `cd /root/schul-tombola && git pull && bash deploy/install.sh` (Daten und PINs bleiben).
+**Update per Knopf:** Admin → Einstellungen → **Update** zeigt installierte und neueste GitHub-Version und spielt das Update mit einem Klick ein. Die App startet dabei neu (ca. 1–2 Min.), Daten und PINs bleiben. Technisch legt die App nur eine Auftragsdatei an; `tombola-update.path` (systemd) startet daraufhin `/usr/local/sbin/tombola-update` als root – die App selbst hat keine Root-Rechte. Protokoll: `/var/lib/tombola/update.log`.
+
+**Update per Konsole:** `cd /root/schul-tombola && git pull && bash deploy/install.sh` – damit wird auf älteren Installationen auch der Update-Knopf erstmals eingerichtet. Voraussetzung: `/root/schul-tombola` ist ein `git clone` (sonst einmalig neu klonen).
 
 **PIN vergessen:** `tombola-cli set-pin admin 123456`
 

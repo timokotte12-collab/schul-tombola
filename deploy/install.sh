@@ -13,7 +13,7 @@ SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "==> Pakete installieren"
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl gnupg build-essential python3 tzdata rsync >/dev/null
+apt-get install -y -qq ca-certificates curl gnupg build-essential python3 tzdata rsync git >/dev/null
 
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   echo "==> Node.js 22 LTS (NodeSource) installieren"
@@ -34,6 +34,11 @@ npm install --omit=dev --no-audit --no-fund
 node -e "require('better-sqlite3')" 2>/dev/null || npm rebuild better-sqlite3 --build-from-source
 node -e "require('better-sqlite3')"
 
+# Version für den Update-Knopf im Admin festhalten
+if [ -d "$SRC_DIR/.git" ]; then
+  git -C "$SRC_DIR" log -1 --format='%H %cI' > "$APP_DIR/VERSION" 2>/dev/null || true
+fi
+
 if [ ! -f "$ENV_FILE" ]; then
   echo "==> Konfiguration erzeugen ($ENV_FILE)"
   ADMIN_PIN=$(shuf -i 100000-999999 -n 1)
@@ -51,6 +56,14 @@ EOF
   chmod 640 "$ENV_FILE"
   NEW_PINS=1
 fi
+# Quellordner + GitHub-Repo für den Update-Knopf (einfügen oder aktualisieren)
+set_env() { grep -q "^$1=" "$ENV_FILE" && sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE" || echo "$1=$2" >> "$ENV_FILE"; }
+set_env SOURCE_DIR "$SRC_DIR"
+if [ -d "$SRC_DIR/.git" ]; then
+  REPO=$(git -C "$SRC_DIR" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]([^/]+/[^/.]+)(\.git)?/?$#\1#')
+  [ -n "$REPO" ] && set_env UPDATE_REPO "$REPO"
+  set_env UPDATE_BRANCH "$(git -C "$SRC_DIR" rev-parse --abbrev-ref HEAD)"
+fi
 chown -R tombola:tombola "$DATA_DIR"
 chown root:tombola "$ENV_FILE"
 
@@ -67,6 +80,14 @@ echo "==> systemd-Dienst"
 install -m 644 "$APP_DIR/deploy/tombola.service" /etc/systemd/system/tombola.service
 systemctl daemon-reload
 systemctl enable --now tombola
+
+echo "==> Update-Knopf (systemd path unit)"
+install -m 755 "$APP_DIR/deploy/update.sh" /usr/local/sbin/tombola-update
+install -m 644 "$APP_DIR/deploy/tombola-update.service" /etc/systemd/system/tombola-update.service
+install -m 644 "$APP_DIR/deploy/tombola-update.path" /etc/systemd/system/tombola-update.path
+systemctl daemon-reload
+systemctl enable --now tombola-update.path >/dev/null 2>&1 || true
+
 systemctl restart tombola
 
 if [ "${WITH_NGINX:-0}" = "1" ]; then

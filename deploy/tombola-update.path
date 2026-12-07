@@ -1,0 +1,9 @@
+[Unit]
+Description=Schul-Tombola: Update-Auftrag aus dem Admin überwachen
+
+[Path]
+PathExists=/var/lib/tombola/update.request
+Unit=tombola-update.service
+
+[Install]
+WantedBy=multi-user.target

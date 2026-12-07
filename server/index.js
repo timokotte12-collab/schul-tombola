@@ -11,6 +11,7 @@ const auth = require('./auth');
 const events = require('./events');
 const T = require('./tombola');
 const X = require('./export');
+const updater = require('./update');
 
 auth.ensurePins();
 
@@ -184,6 +185,14 @@ admin.put('/settings', wrap((req) => {
 admin.put('/pins/:role', wrap((req) => {
   auth.setPin(req.params.role, req.body.pin);
   log('admin_pin_change', { role: 'admin', details: { target: req.params.role } });
+  return { ok: true };
+}));
+
+// Update-Knopf
+admin.get('/update', async (req, res, next) => { try { res.json(await updater.info()); } catch (e) { next(e); } });
+admin.post('/update', wrap(() => {
+  try { updater.request(); } catch (e) { throw new T.AppError(e.message, e.status || 400); }
+  log('admin_update', { role: 'admin' });
   return { ok: true };
 }));
 

@@ -138,6 +138,11 @@ td.num, th.num { text-align: right; font-family: var(--f-mono); }
 .notice { padding: 12px 14px; border-radius: 12px; border: 2px solid var(--ink); background: #FFE3CC; font-weight: 600; }
 .notice--ok { background: #D9F2E3; }
 
+.update-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 14px; }
+.update-info dt { font-weight: 700; color: var(--ink-2); }
+.update-info dd { margin: 0; }
+.update-log { max-height: 260px; overflow: auto; margin: 10px 0 0; padding: 12px; background: var(--ink); color: var(--paper); border-radius: 10px; font: 500 .78rem/1.45 var(--f-mono); white-space: pre-wrap; }
+
 .pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 12px; }
 
 /* --- Dialoge ------------------------------------------------------------------------ */
