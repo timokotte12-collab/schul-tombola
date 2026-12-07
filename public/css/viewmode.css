@@ -1,0 +1,204 @@
+/* ==========================================================================
+   Ansicht pro Gerät (html[data-view] = phone | tablet | desktop, gesetzt von /js/viewmode.js)
+   Ergänzt die normalen Media-Queries – so lässt sich die Ansicht auch erzwingen.
+   ========================================================================== */
+
+/* --- Umschalter ------------------------------------------------------------- */
+.vm { position: relative; display: inline-flex; flex: none; }
+.vm__btn {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 2px solid currentColor; border-radius: 12px; background: transparent; color: inherit;
+  touch-action: manipulation;
+}
+.vm__btn svg { width: 22px; height: 22px; }
+.vm__btn:focus-visible, .vm__menu button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.vm__menu {
+  position: absolute; z-index: 200; top: calc(100% + 8px); right: 0; min-width: 220px; padding: 8px;
+  display: grid; gap: 4px; background: var(--paper-3); color: var(--ink);
+  border: var(--bw) solid var(--ink); border-radius: 16px; box-shadow: 6px 6px 0 var(--ink);
+  animation: vm-in .18s var(--ease-out);
+}
+.vm__menu[hidden] { display: none; }
+@keyframes vm-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.vm__head { margin: 2px 8px 6px; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2); }
+.vm__menu button {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; cursor: pointer;
+  border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: 700 1rem var(--f-sans); text-align: left;
+}
+.vm__menu button svg { width: 22px; height: 22px; flex: none; }
+.vm__menu button[aria-checked="true"] { background: var(--ink); color: var(--gold); }
+@media (hover: hover) { .vm__menu button:not([aria-checked="true"]):hover { background: var(--paper-2); } }
+/* Admin-Seitenleiste ist dunkel → Menü klappt nach rechts unten auf */
+.nav .vm__menu { left: 0; right: auto; }
+.pos-top .vm__btn { width: 40px; height: 36px; border-radius: 999px; border-color: #5b5243; }
+
+/* Alle Touch-Ansichten: keine Zoom-Sprünge bei Eingaben, keine grauen Tap-Blitze */
+html[data-view="phone"] input, html[data-view="phone"] select, html[data-view="phone"] textarea,
+html[data-view="tablet"] input, html[data-view="tablet"] select, html[data-view="tablet"] textarea { font-size: max(16px, 1em); }
+html[data-view="phone"] body, html[data-view="tablet"] body { -webkit-tap-highlight-color: transparent; }
+
+/* ============================================================================
+   ADMIN
+   ========================================================================== */
+/* Tablet: schmalere Seitenleiste, große Touch-Ziele */
+html[data-view="tablet"] .admin { grid-template-columns: 210px minmax(0, 1fr); }
+html[data-view="tablet"] .nav { padding: 20px 14px; gap: 22px; }
+html[data-view="tablet"] .nav__tabs a { padding: 14px 12px; }
+html[data-view="tablet"] .main { padding: 24px 22px 80px; }
+html[data-view="tablet"] .admin .btn { min-height: 48px; }
+html[data-view="tablet"] .admin .btn--sm { min-height: 42px; }
+html[data-view="tablet"] .grid--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+html[data-view="tablet"] .filters button { padding: 10px 16px; }
+html[data-view="tablet"] .tchip button { padding: 6px 8px; }
+html[data-view="tablet"] td { padding: 12px; }
+html[data-view="tablet"] .dlg { width: min(820px, 94vw); }
+
+/* Handy: Kopfzeile oben, Bereiche als Tab-Leiste unten (Daumen-Zone) */
+html[data-view="phone"] .admin { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+html[data-view="phone"] .nav {
+  position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+}
+html[data-view="phone"] .nav__brand { flex: 1; min-width: 0; gap: 0; }
+html[data-view="phone"] .nav__brand .kicker { display: none; }
+html[data-view="phone"] .nav__brand strong { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-view="phone"] .nav__brand .live { font-size: .78rem; }
+html[data-view="phone"] .nav__foot { margin: 0; display: flex; gap: 6px; }
+html[data-view="phone"] .nav__foot .btn { min-height: 44px; padding: 0 .8em; font-size: .9rem; }
+html[data-view="phone"] .nav__foot .btn:not(.btn--primary) { display: none; }
+html[data-view="phone"] .nav .vm__menu { left: auto; right: 0; }
+html[data-view="phone"] .nav__tabs {
+  position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; width: auto; order: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; overflow: visible;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--ink); border-top: 2px solid var(--gold);
+}
+html[data-view="phone"] .nav__tabs a {
+  display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 54px; padding: 4px 2px;
+  font-size: .68rem; line-height: 1.1; text-align: center; white-space: normal; border-radius: 10px;
+}
+html[data-view="phone"] .nav__tabs a[aria-selected="true"] { transform: none; }
+html[data-view="phone"] .nav__no { font-size: .95rem; opacity: .9; }
+html[data-view="phone"] .main { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
+html[data-view="phone"] .page-head { margin-bottom: 16px; padding-bottom: 12px; }
+html[data-view="phone"] .page-head h1 { font-size: 2rem; }
+html[data-view="phone"] .page-head .actions { width: 100%; }
+html[data-view="phone"] .page-head .actions .btn { flex: 1 1 calc(50% - 10px); min-height: 44px; font-size: .9rem; }
+html[data-view="phone"] .card { padding: 16px; border-radius: 16px; }
+html[data-view="phone"] .card > h2 { font-size: 1.25rem; }
+html[data-view="phone"] .grid { gap: 14px; }
+html[data-view="phone"] .grid--2, html[data-view="phone"] .form-grid { grid-template-columns: 1fr; }
+html[data-view="phone"] .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+html[data-view="phone"] .kpi { padding: 12px; }
+html[data-view="phone"] .kpi b { font-size: 1.8rem; }
+html[data-view="phone"] .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-view="phone"] .soundboard__btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-view="phone"] .sb { min-height: 72px; }
+html[data-view="phone"] .prizes { grid-template-columns: 1fr; }
+html[data-view="phone"] .prize-card { grid-template-columns: 72px minmax(0, 1fr); padding: 12px; }
+html[data-view="phone"] .prize-card__img { width: 72px; height: 72px; }
+html[data-view="phone"] .prize-card .acts .btn { flex: 1 1 auto; min-height: 44px; }
+html[data-view="phone"] .color-item { grid-template-columns: 56px minmax(0, 1fr); }
+html[data-view="phone"] .row > .field { flex: 1 1 120px; }
+html[data-view="phone"] .pack-row { flex-wrap: nowrap; }
+html[data-view="phone"] .pack-row .field { flex: 1 1 0; min-width: 0; }
+html[data-view="phone"] .admin .btn { min-height: 44px; }
+html[data-view="phone"] .table-wrap { margin: 0 -4px; }
+html[data-view="phone"] table { font-size: .88rem; }
+html[data-view="phone"] th, html[data-view="phone"] td { padding: 9px 8px; }
+html[data-view="phone"] .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px 14px; padding: 0 12px; }
+html[data-view="phone"] .filters button { flex: none; padding: 9px 14px; }
+html[data-view="phone"] .rush-card__head { flex-direction: column; }
+/* Dialoge als Vollbild-Blatt */
+html[data-view="phone"] .dlg, html[data-view="phone"] .dlg--sm {
+  width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; border: 0; box-shadow: none;
+}
+html[data-view="phone"] .dlg__body { padding: max(16px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); min-height: 100%; align-content: start; }
+html[data-view="phone"] .dlg__head h2 { font-size: 1.5rem; }
+html[data-view="phone"] .dlg__foot { position: sticky; bottom: 0; padding-top: 10px; background: var(--paper-3); }
+html[data-view="phone"] .dlg__foot .btn { flex: 1; min-height: 52px; }
+
+/* Computer erzwungen: Seitenleiste auch im schmalen Fenster */
+html[data-view="desktop"][data-view-pref="desktop"] .admin { grid-template-columns: 240px minmax(0, 1fr); }
+html[data-view="desktop"][data-view-pref="desktop"] .nav { position: sticky; height: 100dvh; flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: 26px 18px; gap: 28px; }
+html[data-view="desktop"][data-view-pref="desktop"] .nav__tabs { order: 0; width: auto; display: grid; overflow: visible; }
+html[data-view="desktop"][data-view-pref="desktop"] .nav__foot { margin-top: auto; display: grid; }
+html[data-view="desktop"][data-view-pref="desktop"] .nav__foot .btn:not(.btn--primary) { display: inline-flex; }
+
+/* ============================================================================
+   AUSGABE (Stand)
+   ========================================================================== */
+/* Tablet: maximale Touch-Ziele */
+html[data-view="tablet"] .stand .numpad button { min-height: 72px; }
+html[data-view="tablet"] .stand .bar .btn--sm { min-height: 48px; }
+html[data-view="tablet"] .stand .list li { min-height: 52px; }
+
+/* Handy: eine Spalte – Farben als Reihe, großes Numpad, Listen unten */
+html[data-view="phone"] .stand { height: auto; min-height: 100dvh; overflow: auto; }
+html[data-view="phone"] .stand .bar { gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; flex-wrap: nowrap; }
+html[data-view="phone"] .stand .bar__brand .kicker, html[data-view="phone"] .stand .bar__stats,
+html[data-view="phone"] .stand .consol__dots, html[data-view="phone"] .stand .consol__label,
+html[data-view="phone"] .stand #live, html[data-view="phone"] .stand .ticket__hint { display: none; }
+html[data-view="phone"] .stand .bar__brand { min-width: 0; flex: 1; }
+html[data-view="phone"] .stand .bar__brand strong { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-view="phone"] .stand .bar__tools { gap: 4px; }
+html[data-view="phone"] .stand .bar__tools .btn--sm { min-height: 40px; padding: 0 .6em; font-size: .85rem; }
+html[data-view="phone"] .stand .icon-btn { width: 40px; }
+html[data-view="phone"] .stand .lbl { display: none; }
+html[data-view="phone"] .stand .admin-btn, html[data-view="phone"] .stand .wheel-btn { width: 40px; padding: 0; justify-content: center; font-size: 1.2rem; }
+html[data-view="phone"] .stand .vm__btn { width: 40px; height: 40px; }
+html[data-view="phone"] .desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 12px max(16px, env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; width: 100%; align-items: start; }
+html[data-view="phone"] .colors { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); grid-auto-rows: auto; gap: 8px; max-height: none; }
+html[data-view="phone"] .color-btn { min-height: 58px; padding: 8px 10px; font-size: 1.05rem; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+html[data-view="phone"] .color-btn kbd { display: none; }
+html[data-view="phone"] .color-btn[aria-checked="true"] { transform: translateY(-4px); box-shadow: 0 7px 0 var(--ink); }
+html[data-view="phone"] .color-btn[aria-checked="true"]::after { display: none; }
+html[data-view="phone"] .entry { gap: 10px; grid-template-rows: none; }
+html[data-view="phone"] .ticket { min-height: 92px; }
+html[data-view="phone"] .ticket__body { padding: 8px 16px; }
+html[data-view="phone"] .ticket__num { font-size: 3.2rem; }
+html[data-view="phone"] .numpad { gap: 8px; grid-template-rows: none; }
+html[data-view="phone"] .numpad button { height: auto; min-height: 62px; max-height: none; font-size: 2rem; }
+html[data-view="phone"] .entry__go.btn--xl { min-height: 60px; }
+html[data-view="phone"] .side { grid-template-columns: 1fr; overflow: visible; max-height: none; }
+html[data-view="phone"] .list { max-height: 40vh; }
+html[data-view="phone"] .res { padding: 20px 16px; border-radius: 20px; }
+html[data-view="phone"] .res__title { font-size: 2.4rem; }
+html[data-view="phone"] .res__actions { flex-direction: column; margin-top: 18px; }
+html[data-view="phone"] .res__actions .btn--xl { flex: none; width: 100%; }
+html[data-view="phone"] .prize, html[data-view="phone"] .prize--img { grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
+html[data-view="phone"] .prize__img { max-height: 200px; }
+html[data-view="phone"] .prize__title { font-size: 1.7rem; }
+html[data-view="phone"] .mainbanner { padding: 10px 12px; }
+html[data-view="phone"] .mainbanner svg { width: 30px; height: 30px; }
+
+/* ============================================================================
+   LOS-VERKAUF
+   ========================================================================== */
+/* Tablet: Pakete links, Bezahlen rechts */
+html[data-view="tablet"] .pos {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); grid-template-rows: auto minmax(0, 1fr);
+}
+html[data-view="tablet"] .pos-top { grid-column: 1 / -1; padding: 12px 20px 14px; }
+html[data-view="tablet"] .pos-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px; gap: 16px; }
+html[data-view="tablet"] .pack { min-height: 96px; }
+html[data-view="tablet"] .pack__n { font-size: 2rem; }
+html[data-view="tablet"] .pack__p { font-size: 1.7rem; }
+html[data-view="tablet"] .pos-pay { border-top: 0; border-left: 3px solid var(--ink); align-content: end; gap: 12px; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+html[data-view="tablet"] .pos-cash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-view="tablet"] .pos-cash button { min-height: 64px; font-size: 1.15rem !important; }
+html[data-view="tablet"] .pos-cash button:first-child { grid-column: 1 / -1; }
+html[data-view="tablet"] .pos-change { grid-template-columns: 1fr; }
+html[data-view="tablet"] .pos-given, html[data-view="tablet"] .pos-change__out { min-height: 72px; }
+html[data-view="tablet"] .pos-change__out b { font-size: 2.6rem; }
+html[data-view="tablet"] .pos-go { min-height: 76px; font-size: 1.35rem !important; }
+html[data-view="tablet"] .sheet__card { width: min(560px, 100%); margin: 0 auto; border-radius: 24px 24px 0 0; }
+
+/* Computer: Handy-Kasse mittig, nicht über die ganze Breite gezogen */
+html[data-view="desktop"] .pos { max-width: 480px; margin: 0 auto; border-left: 3px solid var(--ink); border-right: 3px solid var(--ink); }
+html[data-view="desktop"] .sheet__card { width: min(480px, 100%); margin: 0 auto; }
+html[data-view="phone"] .dev header small { display: none; }
+html[data-view="phone"] .dev__meta { padding-right: 18px; }
+html[data-view="phone"] .stand .bar__brand { display: none; }
+html[data-view="phone"] .stand .bar__tools { margin-left: 0; width: 100%; flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }
+html[data-view="phone"] .stand .consol { padding: 2px 2px 2px 8px; gap: 4px; }
+html[data-view="phone"] .stand .consol .btn--sm { min-height: 36px; font-size: .78rem; }

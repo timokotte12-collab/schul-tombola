@@ -18,6 +18,8 @@
   <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/stand.css">
+  <link rel="stylesheet" href="/css/viewmode.css">
+  <script src="/js/viewmode.js"></script>
 </head>
 <body class="stand">
   <header class="bar">
@@ -28,7 +30,7 @@
     <div class="bar__stats" id="barStats" aria-live="polite"></div>
     <div class="bar__tools">
       <button class="btn btn--sm station-btn" id="stationBtn" title="Kasse wählen">Kasse ?</button>
-      <button class="btn btn--sm wheel-btn" id="wheelBtn" title="Nieten-Glücksrad">🎡 Nieten-Glücksrad</button>
+      <button class="btn btn--sm wheel-btn" id="wheelBtn" title="Nieten-Glücksrad">🎡<span class="lbl"> Nieten-Glücksrad</span></button>
       <div class="consol" id="consol" hidden>
         <span class="consol__label">Nieten</span>
         <span class="consol__dots" id="consolDots" aria-hidden="true"></span>
@@ -36,10 +38,11 @@
         <button class="btn btn--sm" id="consolReset" title="Zähler für neuen Kunden zurücksetzen">Neuer Kunde</button>
       </div>
       <span class="live" id="live">Live</span>
+      <span data-viewmode></span>
       <button class="btn btn--ghost btn--sm icon-btn" id="soundBtn" aria-pressed="true" title="Ton an/aus"></button>
       <a class="btn btn--sm admin-btn" id="adminLink" href="/admin" title="Zum Admin-Bereich">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
-        Admin
+        <span class="lbl">Admin</span>
       </a>
       <button class="btn btn--ghost btn--sm icon-btn" id="logoutBtn" title="Abmelden"></button>
     </div>
