@@ -22,3 +22,6 @@ td i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; bor
   tr { break-inside: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+h3 { font-size: 1.05rem; margin: 18px 0 8px; }
+small { color: var(--ink-2); font-family: var(--f-body, inherit); }
+.empty { color: var(--ink-2); font-style: italic; }

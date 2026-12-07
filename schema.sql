@@ -1,5 +1,7 @@
--- Schul-Tombola · SQLite schema
+-- Schul-Tombola · SQLite schema (Basis, Version 0)
 -- Idempotent: wird bei jedem Start ausgeführt (CREATE ... IF NOT EXISTS).
+-- Spätere Erweiterungen (Kassen, Vier-Augen-Check, Preis-Tag, audit_logs, Endspurt)
+-- kommen als versionierte Migrationen aus server/migrations.js (PRAGMA user_version).
 
 PRAGMA foreign_keys = ON;
 

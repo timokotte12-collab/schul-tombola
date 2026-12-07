@@ -55,7 +55,8 @@
         <label class="field"><span>Kategorie *</span><select class="input" name="category_id" required></select></label>
         <label class="field"><span>Anzahl Exemplare</span><input class="input" name="quantity" type="number" min="1" max="10000" value="1" required><small>Mehrere gleiche Preise (z. B. 20 Gutscheine)</small></label>
         <label class="field span-2"><span>Beschreibung</span><textarea class="input" name="description" maxlength="1000" rows="2"></textarea></label>
-        <label class="field span-2"><span>Lagerplatz</span><input class="input" name="location" maxlength="120" placeholder="z. B. Kiste 2, Tisch hinten rechts"><small>Wird beim Gewinn groß am Stand angezeigt.</small></label>
+        <label class="field"><span>Lagerplatz / Sortier-Zone</span><input class="input" name="location" maxlength="120" placeholder="z. B. Zone A · Kiste 2"><small>Wird beim Gewinn groß am Stand angezeigt.</small></label>
+        <label class="field"><span>Preis-Tag (Etikett)</span><input class="input mono" name="tag" maxlength="40" placeholder="z. B. H-07" autocomplete="off"><small>Steht auf dem Aufkleber am Preis.</small></label>
         <div class="field upload" data-field="image">
           <span>Preis-Bild</span>
           <label class="upload__drop"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"><img alt="" hidden><em>Bild wählen</em></label>
@@ -80,6 +81,7 @@
       <h2 id="confirmTitle">Sicher?</h2>
       <p id="confirmText" class="muted"></p>
       <label class="field" id="confirmWordWrap" hidden><span>Zur Bestätigung <b>ZURÜCKSETZEN</b> eintippen</span><input class="input" id="confirmWord" autocomplete="off"></label>
+      <label class="field" id="confirmPinWrap" hidden><span>Admin-PIN</span><input class="input mono" id="confirmPin" type="password" inputmode="numeric" autocomplete="off"></label>
       <footer class="dlg__foot">
         <button class="btn" value="cancel">Abbrechen</button>
         <button class="btn btn--danger" value="ok" id="confirmOk">Ja, ausführen</button>

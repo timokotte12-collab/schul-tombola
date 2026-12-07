@@ -107,8 +107,17 @@ stand.get('/settings', wrap(standSettings));
 stand.get('/colors', wrap(() => T.listColors()));
 stand.get('/stats', wrap(() => T.stats()));
 stand.get('/pickups', wrap(() => T.pendingPickups()));
-stand.post('/redeem', wrap((req) => T.redeem(req.body, req.role)));
-stand.post('/tickets/:id/issue', wrap((req) => T.issue(id(req), req.role)));
+// Kasse 1–5 (am iPad gewählt, kommt als Header mit)
+const station = (req) => { const n = Number(req.get('X-Station')); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
+// Admin-PIN-Prüfung am Stand (Vier-Augen-Check, Notfall-Tausch)
+const adminPin = (req) => { try { auth.checkAdminPin(req, req.body?.pin); } catch (e) { throw new T.AppError(e.message, e.status); } };
+
+stand.get('/rush', wrap(() => T.rushState()));
+stand.post('/redeem', wrap((req) => T.redeem(req.body, req.role, station(req))));
+stand.post('/tickets/:id/issue', wrap((req) => T.issue(id(req), req.role, station(req))));
+stand.post('/tickets/:id/approve', wrap((req) => { adminPin(req); return T.approve(id(req), req.role, station(req)); }));
+stand.post('/tickets/:id/swap-options', wrap((req) => { adminPin(req); return T.swapOptions(id(req), !!req.body.all); }));
+stand.post('/tickets/:id/swap', wrap((req) => { adminPin(req); return T.swapPrize(id(req), req.body.newPrizeId, station(req)); }));
 stand.post('/tickets/:id/undo', wrap((req) => {
   if (req.role !== 'admin') {
     const t = T.getTicket(id(req));
@@ -116,7 +125,7 @@ stand.post('/tickets/:id/undo', wrap((req) => {
       throw new T.AppError('Rücknahme nach 10 Minuten nur noch im Admin-Bereich möglich', 403);
     }
   }
-  return T.undo(id(req), req.role);
+  return T.undo(id(req), req.role, station(req));
 }));
 app.use('/api', stand);
 
@@ -146,6 +155,12 @@ admin.put('/prizes/:id', upload, (req, res, next) => {
   try { removeUploads(T.updatePrize(id(req), req.body, uploaded(req))); res.json({ ok: true }); } catch (e) { removeUploads(Object.values(uploaded(req))); next(e); }
 });
 admin.delete('/prizes/:id', wrap((req) => { removeUploads(T.deletePrize(id(req))); return { ok: true }; }));
+admin.post('/prizes/:id/found', wrap((req) => { T.markFound(id(req)); return { ok: true }; }));
+admin.get('/audit', wrap(() => T.auditLog()));
+
+// Endspurt-Modus
+admin.get('/rush', wrap(() => T.rushState()));
+admin.put('/rush', wrap((req) => T.setRush(req.body)));
 
 // Lose
 admin.get('/tickets', wrap((req) => T.searchTickets(req.query)));
@@ -217,7 +232,7 @@ admin.get('/backup', async (req, res, next) => {
 admin.post('/reset', wrap((req) => {
   const { mode, confirm } = req.body;
   if (confirm !== 'ZURÜCKSETZEN') throw new T.AppError('Bitte Bestätigungswort korrekt eingeben');
-  if (mode === 'redemptions') return T.resetRedemptions();
+  if (mode === 'testrun' || mode === 'redemptions') { adminPin(req); return T.resetRedemptions(); }
   if (mode === 'all') { removeUploads(T.wipeAll()); return { ok: true }; }
   throw new T.AppError('Unbekannter Modus');
 }));

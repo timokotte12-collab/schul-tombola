@@ -27,15 +27,21 @@ const colorChecks = (name, checkedAll = true) => cache.colors.map((c) => `
 const checked = (form, name) => $$(`input[name="${name}"]:checked`, form).map((i) => Number(i.value));
 
 // --- Bestätigungsdialog ------------------------------------------------------------
-function confirmDlg(title, text, { word = false, okLabel = 'Ja, ausführen' } = {}) {
+function confirmDlg(title, text, { word = false, pin = false, okLabel = 'Ja, ausführen' } = {}) {
   const dlg = $('#confirmDlg');
   $('#confirmTitle').textContent = title;
   $('#confirmText').textContent = text;
   $('#confirmOk').textContent = okLabel;
   $('#confirmWordWrap').hidden = !word;
   $('#confirmWord').value = '';
+  $('#confirmPinWrap').hidden = !pin;
+  $('#confirmPin').value = '';
   dlg.showModal();
-  return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? (word ? $('#confirmWord').value.trim() : true) : false), { once: true }));
+  return new Promise((resolve) => dlg.addEventListener('close', () => {
+    if (dlg.returnValue !== 'ok') return resolve(false);
+    if (pin) return resolve({ word: $('#confirmWord').value.trim(), pin: $('#confirmPin').value.trim() });
+    resolve(word ? $('#confirmWord').value.trim() : true);
+  }, { once: true }));
 }
 
 async function run(fn, okMsg) {
@@ -63,10 +69,11 @@ async function renderDashboard() {
         <a class="btn btn--sm" href="/api/admin/export/tickets" download>CSV Lose</a>
         <a class="btn btn--sm" href="/api/admin/export/prizes" download>CSV Preise</a>
         <a class="btn btn--sm" href="/api/admin/export/log" download>CSV Protokoll</a>
-        <a class="btn btn--sm btn--gold" href="/admin/report" target="_blank" rel="noopener">PDF-Bericht</a>
+        <a class="btn btn--sm btn--gold" href="/admin/report?print=1" target="_blank" rel="noopener">Abschlussbericht erstellen (PDF)</a>
         <a class="btn btn--sm" href="/api/admin/backup" download>DB-Backup</a>
       </div>
     </header>
+    ${s.missingTotal > 0 ? `<p class="notice notice--danger" style="margin-bottom:20px"><b>${s.missingTotal} Preis-Exemplar(e) als fehlend / zu prüfen markiert</b> (nach Notfall-Tausch). <a href="#prizes">Bei den Preisen prüfen →</a></p>` : ''}
     ${s.unassignedUnits > 0 ? `<p class="notice" style="margin-bottom:20px">${s.unassignedUnits} Preis-Exemplar(e) sind noch keinem Los zugewiesen. <a href="#assign">Jetzt verteilen →</a></p>` : ''}
     <div class="kpis">
       <div class="kpi"><b>${t.total}</b><span>Lose angelegt</span></div>
@@ -77,6 +84,23 @@ async function renderDashboard() {
       <div class="kpi"><b>${remaining}</b><span>Preise noch im Topf</span></div>
     </div>
     <div class="grid grid--2">
+      <section class="card rush-card ${s.rush.enabled ? 'is-on' : ''}" style="grid-column:1/-1">
+        <div class="rush-card__head">
+          <div><h2>Endspurt-Modus</h2><p class="muted">Zeigt ein animiertes Banner live auf dem Beamer. Platzhalter: <code>{hauptpreise}</code>, <code>{mittelpreise}</code>.</p></div>
+          <label class="toggle"><input type="checkbox" id="rushOn" ${s.rush.enabled ? 'checked' : ''}><span></span><b>${s.rush.enabled ? 'AN' : 'AUS'}</b></label>
+        </div>
+        <form class="row" id="rushForm">
+          <label class="field" style="flex:1"><span>Banner-Text</span><input class="input" name="text" maxlength="200" value="${esc(s.rush.template)}"></label>
+          <button class="btn">Text speichern</button>
+        </form>
+        ${s.rush.enabled ? `<p class="rush-preview">${esc(s.rush.text)}</p>` : ''}
+      </section>
+      <section class="card">
+        <h2>Einlösungen pro Kasse</h2><p class="muted">Eingelöst · Gewinne · ausgegeben</p>
+        <div class="table-wrap"><table><thead><tr><th>Kasse</th><th>Eingelöst</th><th>Gewinne</th><th>Nieten</th><th>Ausgegeben</th></tr></thead><tbody>
+        ${s.stations.length ? s.stations.map((r) => `<tr><td>${r.station ? `Kasse ${r.station}` : 'ohne Kasse'}</td><td class="mono">${r.redeemed}</td><td class="mono">${r.wins}</td><td class="mono">${r.blanks}</td><td class="mono">${r.issued}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">Noch keine Einlösungen.</td></tr>'}
+        </tbody></table></div>
+      </section>
       <section class="card">
         <h2>Gewinne nach Kategorie</h2><p class="muted">Ausgegeben · gezogen, nicht abgeholt · noch im Topf</p>
         <div class="bars">${s.categories.map((c) => `
@@ -104,11 +128,23 @@ async function renderDashboard() {
       <section class="card">
         <h2>Live-Protokoll</h2><p class="muted">Die letzten 25 Aktionen am Stand</p>
         <ul class="feed">${s.recent.map((r) => `
-          <li>${r.color_name ? ticketTag(r) : ''}<span>${{ redeem_win: `<b>Gewinn</b> ${esc(r.prize_title || '')}`, redeem_blank: 'Niete', redeem_repeat: '<b>Doppelt vorgezeigt</b>', issue: `ausgegeben: ${esc(r.prize_title || '')}`, undo: 'zurückgenommen' }[r.type]}</span><time>${fmtTime(r.ts)}</time></li>`).join('') || '<li class="muted">Noch keine Aktivität.</li>'}
+          <li>${r.color_name ? ticketTag(r) : ''}<span>${{ redeem_win: `<b>Gewinn</b> ${esc(r.prize_title || '')}`, redeem_blank: 'Niete', redeem_repeat: '<b>Doppelt vorgezeigt</b>', issue: `ausgegeben: ${esc(r.prize_title || '')}`, undo: 'zurückgenommen', swap: `<b>Preis getauscht</b> → ${esc(r.prize_title || '')}`, approve: `<b>freigegeben</b> ${esc(r.prize_title || '')}` }[r.type] || esc(r.type)}</span><time>${fmtTime(r.ts)}</time></li>`).join('') || '<li class="muted">Noch keine Aktivität.</li>'}
         </ul>
       </section>
     </div>`;
 }
+
+$('#tab-dashboard').addEventListener('change', async (e) => {
+  if (e.target.id !== 'rushOn') return;
+  const on = e.target.checked;
+  if (await run(() => api('/api/admin/rush', { method: 'PUT', body: { enabled: on, text: $('#rushForm [name=text]').value } }), on ? 'Endspurt-Banner läuft auf dem Beamer' : 'Endspurt-Banner aus')) renderDashboard();
+  else e.target.checked = !on;
+});
+$('#tab-dashboard').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'rushForm') return;
+  e.preventDefault();
+  if (await run(() => api('/api/admin/rush', { method: 'PUT', body: { text: e.target.text.value } }), 'Banner-Text gespeichert')) renderDashboard();
+});
 
 // ============================================================================
 // 02 Preise
@@ -138,7 +174,8 @@ function prizeCard(p) {
       <h3>${esc(p.title)}</h3>
       <dl>
         <dt>Anzahl</dt><dd class="mono">${p.quantity} · ${p.assigned} zugewiesen · ${p.won} gezogen · ${p.issued} ausgegeben</dd>
-        <dt>Lager</dt><dd>${esc(p.location) || '<span class="muted">–</span>'}</dd>
+        <dt>Zone</dt><dd>${esc(p.location) || '<span class="muted">–</span>'}${p.tag ? ` · <b class="mono">${esc(p.tag)}</b>` : ''}</dd>
+        ${p.missing_count ? `<dt>Fehlend</dt><dd><span class="badge-missing">${p.missing_count}× fehlend / zu prüfen</span></dd>` : ''}
         ${p.sponsor_name ? `<dt>Sponsor</dt><dd>${esc(p.sponsor_name)}</dd>` : ''}
       </dl>
     </div>
@@ -152,6 +189,7 @@ function prizeCard(p) {
       </span>`).join('')}</div>` : ''}
     <div class="acts">
       <button class="btn btn--sm" data-edit="${p.id}">Bearbeiten</button>
+      ${p.missing_count ? `<button class="btn btn--sm btn--gold" data-found="${p.id}">1× wiedergefunden</button>` : ''}
       ${p.unassigned > 0 ? `<a class="btn btn--sm btn--gold" href="#assign" data-assign="${p.id}">Los zuweisen (${p.unassigned} frei)</a>` : ''}
       <button class="btn btn--sm btn--ghost" data-delete="${p.id}">Löschen</button>
     </div>
@@ -164,7 +202,7 @@ function openPrizeDlg(p = null) {
   form.dataset.id = p?.id || '';
   $('#prizeDlgTitle').textContent = p ? 'Preis bearbeiten' : 'Neuer Preis';
   form.category_id.innerHTML = cache.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
-  if (p) for (const k of ['title', 'category_id', 'quantity', 'description', 'location', 'sponsor_name']) form[k].value = p[k] ?? '';
+  if (p) for (const k of ['title', 'category_id', 'quantity', 'description', 'location', 'tag', 'sponsor_name']) form[k].value = p[k] ?? '';
   for (const box of $$('.upload', form)) {
     const field = box.dataset.field; const img = $('img', box);
     img.hidden = !p?.[field];
@@ -203,6 +241,7 @@ $('#tab-prizes').addEventListener('click', async (e) => {
   if (!b) return;
   if (b.dataset.filter) { prizeFilter = b.dataset.filter === 'all' ? 'all' : Number(b.dataset.filter); return renderPrizes(); }
   if ('newPrize' in b.dataset) return openPrizeDlg();
+  if (b.dataset.found) { if (await run(() => api(`/api/admin/prizes/${b.dataset.found}/found`, { method: 'POST' }), 'Als wiedergefunden verbucht')) renderPrizes(); return; }
   if (b.dataset.edit) return openPrizeDlg(cache.prizes.find((p) => p.id === Number(b.dataset.edit)));
   if (b.dataset.assign) { assignPreselect = Number(b.dataset.assign); return; }
   if (b.dataset.unassign) { if (await run(() => api(`/api/admin/tickets/${b.dataset.unassign}/unassign`, { method: 'POST' }), 'Zuweisung gelöst')) renderPrizes(); return; }
@@ -476,19 +515,21 @@ async function renderSettings() {
       </section>
 
       <section class="card" style="grid-column:1/-1">
-        <h2>Kategorien</h2><p class="muted">Rang 0 = wertvollste. „Beamer" = auf dem Display zeigen + Gewinn-Animation.</p>
+        <h2>Kategorien</h2><p class="muted">Rang 0 = wertvollste. „Beamer" = auf dem Display zeigen + Gewinn-Animation. „4-Augen" = Übergabe erst nach Freigabe mit Admin-PIN.</p>
         <div class="table-wrap"><table>
-          <thead><tr><th>Name</th><th>Rang</th><th>Beamer</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Rang</th><th>Beamer</th><th>4-Augen</th><th></th></tr></thead>
           <tbody>${cats.map((c) => `<tr data-cat="${c.id}">
             <td><input class="input" name="name" value="${esc(c.name)}" maxlength="40" style="min-width:9rem"></td>
             <td><input class="input mono" name="rank" type="number" value="${c.rank}" style="width:4.5rem"></td>
             <td><input type="checkbox" name="show_on_display" ${c.show_on_display ? 'checked' : ''} aria-label="Auf Beamer zeigen" style="width:22px;height:22px;accent-color:var(--ink)"></td>
+            <td><input type="checkbox" name="requires_check" ${c.requires_check ? 'checked' : ''} aria-label="Vier-Augen-Check" style="width:22px;height:22px;accent-color:var(--ink)"></td>
             <td style="white-space:nowrap"><button class="btn btn--sm" data-save-cat="${c.id}">Speichern</button> ${c.prize_count ? '' : `<button class="btn btn--sm btn--ghost" data-del-cat="${c.id}">Löschen</button>`}</td>
           </tr>`).join('')}
           <tr data-cat="">
             <td><input class="input" name="name" placeholder="Neue Kategorie" maxlength="40" style="min-width:9rem"></td>
             <td><input class="input mono" name="rank" type="number" value="${cats.length}" style="width:4.5rem"></td>
             <td><input type="checkbox" name="show_on_display" aria-label="Auf Beamer zeigen" style="width:22px;height:22px;accent-color:var(--ink)"></td>
+            <td><input type="checkbox" name="requires_check" aria-label="Vier-Augen-Check" style="width:22px;height:22px;accent-color:var(--ink)"></td>
             <td><button class="btn btn--sm btn--gold" data-save-cat="">Anlegen</button></td>
           </tr></tbody></table></div>
       </section>
@@ -512,7 +553,8 @@ async function renderSettings() {
       <section class="card card--danger">
         <h2>Gefahrenzone</h2><p class="muted">Für Testläufe vor der Veranstaltung. Vorher ein DB-Backup ziehen (Übersicht).</p>
         <div class="stack">
-          <button class="btn" data-reset="redemptions">Alle Einlösungen zurücksetzen (Testlauf)</button>
+          <button class="btn" data-reset="testrun">Testdaten zurücksetzen</button>
+          <p class="muted" style="margin:-4px 0 6px">Alle Lose wieder offen, Preis-Tausche rückgängig, Protokolle geleert. Preise, Farben, Zonen und Zuweisungen bleiben.</p>
           <button class="btn btn--danger" data-reset="all">Alles löschen: Lose, Preise, Protokoll</button>
         </div>
       </section>
@@ -593,7 +635,7 @@ $('#tab-settings').addEventListener('click', async (e) => {
   if (!b) return;
   if ('saveCat' in b.dataset) {
     const row = b.closest('tr'); const id = row.dataset.cat;
-    const body = { name: $('[name=name]', row).value, rank: Number($('[name=rank]', row).value), show_on_display: $('[name=show_on_display]', row).checked };
+    const body = { name: $('[name=name]', row).value, rank: Number($('[name=rank]', row).value), show_on_display: $('[name=show_on_display]', row).checked, requires_check: $('[name=requires_check]', row).checked };
     if (await run(() => api(id ? `/api/admin/categories/${id}` : '/api/admin/categories', { method: id ? 'PUT' : 'POST', body }), 'Kategorie gespeichert')) renderSettings();
   }
   if ('updateRefresh' in b.dataset) return loadUpdate();
@@ -604,6 +646,12 @@ $('#tab-settings').addEventListener('click', async (e) => {
     return;
   }
   if (b.dataset.delCat) { if (await run(() => api(`/api/admin/categories/${b.dataset.delCat}`, { method: 'DELETE' }), 'Kategorie gelöscht')) renderSettings(); }
+  if (b.dataset.reset === 'testrun') {
+    if (!(await confirmDlg('Testdaten zurücksetzen?', 'Alle Lose werden wieder „offen", Preis-Tausche werden rückgängig gemacht, fehlende Exemplare zurückgesetzt und alle Protokolle (Ereignisse + Audit-Log) gelöscht. Preise, Farben, Sortier-Zonen und Zuweisungen bleiben. Nicht während der Veranstaltung!', { okLabel: 'Weiter' }))) return;
+    const r = await confirmDlg('Zweite Bestätigung', 'Das kann nicht rückgängig gemacht werden. Vorher am besten ein DB-Backup ziehen.', { word: true, pin: true, okLabel: 'Endgültig zurücksetzen' });
+    if (r) await run(() => api('/api/admin/reset', { method: 'POST', body: { mode: 'testrun', confirm: r.word, pin: r.pin } }), (x) => `Zurückgesetzt: ${x.reset} Lose, ${x.swapsReverted} Tausch(e) rückgängig`);
+    return;
+  }
   if (b.dataset.reset) {
     const all = b.dataset.reset === 'all';
     const word = await confirmDlg(all ? 'Wirklich alles löschen?' : 'Einlösungen zurücksetzen?',
@@ -639,7 +687,7 @@ $('#logoutBtn').addEventListener('click', logout);
   live('staff', {
     stats: () => {
       // Nur passive Ansichten automatisch neu zeichnen (keine offenen Formulare überschreiben)
-      if (current === 'dashboard') renderDashboard();
+      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm')) renderDashboard();
       if (current === 'prizes' && !$('#prizeDlg').open) renderPrizes();
     },
   }, $('#live'));

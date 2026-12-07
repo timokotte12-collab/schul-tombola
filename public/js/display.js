@@ -11,6 +11,8 @@ function renderState(s) {
   document.title = `${s.eventName} · Live`;
   $('#sRedeemed').textContent = `${s.totals.redeemed}/${s.totals.total}`;
   $('#sWins').textContent = s.totals.wins;
+  renderTension(s.counts || []);
+  if (s.rush) renderRush(s.rush);
 
   const available = s.prizes.filter((p) => p.remaining > 0);
   $('#potCount').textContent = available.reduce((n, p) => n + p.remaining, 0) || '';
@@ -22,13 +24,37 @@ function renderState(s) {
       <div class="pcard__body">
         <span class="pcard__cat">${esc(p.category)}</span>
         <h3 class="pcard__title">${esc(p.title)}</h3>
-        ${p.sponsor_name ? `<span class="pcard__sponsor">von ${esc(p.sponsor_name)}</span>` : ''}
+        ${p.sponsor_name ? `<span class="pcard__sponsor">${p.sponsor_logo ? `<img src="/uploads/${esc(p.sponsor_logo)}" alt="">` : ''}von ${esc(p.sponsor_name)}</span>` : ''}
       </div>
       ${p.quantity > 1 && p.remaining > 0 ? `<span class="pcard__left">${p.remaining}× übrig</span>` : ''}
     </article>`).join('')
     : '<p class="d-empty">Die Hauptpreise werden gleich vorgestellt …</p>';
   requestAnimationFrame(autoScroll);
   renderTicker(s);
+}
+
+// Spannungs-Zähler: "Noch X Hauptpreise & Y Mittelpreise im Lostopf!"
+function renderTension(counts) {
+  const el = $('#tension');
+  const parts = counts.filter((c) => c.name).map((c) => `<b class="mono" data-n="${c.remaining}">${c.remaining}</b> ${esc(plural(c.name, c.remaining))}`);
+  const html = parts.length ? `Noch ${parts.join(' &amp; ')} im Lostopf!` : '';
+  if (el.dataset.html === html) return;
+  const bump = el.dataset.html !== undefined;
+  el.dataset.html = html; el.innerHTML = html;
+  if (bump) { el.classList.remove('is-bump'); void el.offsetWidth; el.classList.add('is-bump'); }
+}
+const plural = (name, n) => (n === 1 ? name : /preis$/i.test(name) ? `${name}e` : name);
+
+// Endspurt-Banner (per SSE ein-/ausgeschaltet)
+function renderRush(r) {
+  const el = $('#rush');
+  const on = Boolean(r.enabled && r.text);
+  document.body.classList.toggle('is-rush', on);
+  el.hidden = !on;
+  if (!on) return;
+  const t = $('#rushText');
+  const html = Array.from({ length: 4 }, () => `<span>${esc(r.text)}</span>`).join('<span class="sep">✦</span>');
+  if (t.dataset.html !== html) { t.dataset.html = html; t.innerHTML = html + '<span class="sep">✦</span>' + html; }
 }
 
 // Bei zu vielen Preisen langsam hoch/runter scrollen
@@ -112,4 +138,5 @@ fetch('/api/display').then((r) => r.json()).then(renderState);
 live('public', {
   display_state: (s) => { if (!showing) renderState(s); else lastState = s; },
   main_win: enqueue,
+  rush: renderRush,
 }, $('#live'));

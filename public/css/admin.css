@@ -175,3 +175,21 @@ td.num, th.num { text-align: right; font-family: var(--f-mono); }
   .form-grid { grid-template-columns: 1fr; }
   .color-item { grid-template-columns: 56px minmax(0, 1fr); }
 }
+
+/* --- Endspurt, Fehlbestand ---------------------------------------------------- */
+.notice--danger { background: var(--danger); color: #fff; border-color: var(--ink); }
+.notice--danger a { color: #fff; }
+.rush-card.is-on { background: #FFE0E5; border-color: var(--danger); }
+.rush-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+.rush-card code { font-family: var(--f-mono); background: var(--paper-2); padding: 0 4px; border-radius: 4px; }
+.rush-card .row { align-items: flex-end; }
+.rush-preview { margin-top: 12px; padding: 10px 14px; background: var(--danger); color: #fff; border-radius: 10px; font-weight: 800; text-transform: uppercase; }
+.toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; flex: none; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle span { width: 64px; height: 36px; border: var(--bw) solid var(--ink); border-radius: 999px; background: var(--paper-2); position: relative; transition: background .2s; }
+.toggle span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); transition: transform .2s var(--ease-out); }
+.toggle input:checked + span { background: var(--danger); }
+.toggle input:checked + span::after { transform: translateX(28px); background: #fff; }
+.toggle input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+.toggle b { font-family: var(--f-mono); min-width: 2.6em; }
+.badge-missing { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--danger); color: #fff; font-weight: 700; font-size: .85rem; }

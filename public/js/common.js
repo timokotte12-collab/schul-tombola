@@ -6,6 +6,8 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 export async function api(path, { method = 'GET', body, form } = {}) {
   const opts = { method, headers: {} };
+  const st = localStorage.getItem('tombola.station');
+  if (st) opts.headers['X-Station'] = st;
   if (form) opts.body = form;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
   let res;

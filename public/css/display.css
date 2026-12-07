@@ -104,3 +104,36 @@
 .win__sponsor { display: flex; align-items: center; gap: 1vw; margin-top: 1vw; font-size: clamp(1rem, 1.6vw, 2.2rem); font-weight: 700; color: var(--cream); }
 .win__sponsor img { height: 3.2vw; min-height: 32px; width: auto; aspect-ratio: auto; border: 0; border-radius: .4vw; background: #fff; padding: .3vw .6vw; box-shadow: none; animation: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(4vw); } }
+
+/* --- Spannungs-Zähler ------------------------------------------------------- */
+.display { grid-template-rows: auto auto 1fr auto; }
+.d-main { grid-template-rows: auto auto 1fr; }
+.d-tension {
+  margin: 0 0 .8vw; font-size: clamp(1.4rem, 3.4vw, 4.4rem); font-weight: 800; font-stretch: 78%; line-height: 1.05;
+  text-transform: uppercase; letter-spacing: -.01em;
+}
+.d-tension:empty { display: none; }
+.d-tension b {
+  display: inline-block; min-width: 1.3em; text-align: center; padding: 0 .18em; border-radius: .18em;
+  background: var(--gold); color: var(--stage); font-size: 1.15em;
+}
+.d-tension.is-bump b { animation: tension-bump .9s var(--ease-spring); }
+@keyframes tension-bump { 0% { transform: scale(1.6) rotate(-6deg); background: #fff; } }
+.pcard__sponsor { display: flex; align-items: center; gap: .5vw; }
+.pcard__sponsor img { height: max(18px, 1.8vw); width: auto; max-width: 6vw; object-fit: contain; background: #fff; border-radius: .3vw; padding: .15vw .3vw; }
+
+/* --- Endspurt-Banner -------------------------------------------------------- */
+.rush {
+  overflow: hidden; white-space: nowrap; background: var(--danger, #C8203A); color: #fff;
+  border-block: .3vw solid var(--gold); padding: .7vw 0; animation: rush-in .6s var(--ease-spring), rush-glow 1.6s ease-in-out infinite;
+}
+.rush[hidden] { display: none; }
+.rush__track { display: inline-flex; gap: 2vw; padding-left: 2vw; animation: rush-run 22s linear infinite; }
+.rush__track span { font-size: clamp(1.2rem, 2.6vw, 3.4rem); font-weight: 800; font-stretch: 78%; text-transform: uppercase; }
+.rush .sep { color: var(--gold); }
+@keyframes rush-run { to { transform: translateX(-50%); } }
+@keyframes rush-in { from { transform: translateY(-100%); opacity: 0; } }
+@keyframes rush-glow { 50% { background: #e0304b; } }
+.is-rush .d-head h1 { animation: rush-glow-text 1.6s ease-in-out infinite; }
+@keyframes rush-glow-text { 50% { text-shadow: 0 0 1.2vw rgb(255 197 49 / .7); } }
+@media (prefers-reduced-motion: reduce) { .rush, .rush__track, .is-rush .d-head h1, .d-tension.is-bump b { animation: none; } }

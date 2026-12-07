@@ -1,7 +1,7 @@
 'use strict';
 // Fachlogik: Lose, Preise, Einlösung, Verteilung, Statistik.
 const crypto = require('node:crypto');
-const { db, getSetting, log, now } = require('./db');
+const { db, getSetting, setSetting, log, now } = require('./db');
 const events = require('./events');
 
 class AppError extends Error {
@@ -100,10 +100,11 @@ function deleteTicketRange({ colorId, from, to }) {
 
 const TICKET_SELECT = `
   SELECT t.id, t.number, t.status, t.prize_id, t.assign_mode, t.redeemed_at, t.issued_at,
+         t.redeemed_station, t.issued_station, t.approved_at, t.approved_by,
          c.id AS color_id, c.name AS color_name, c.hex AS color_hex,
          p.title AS prize_title, p.description AS prize_description, p.location AS prize_location,
-         p.image AS prize_image, p.sponsor_name, p.sponsor_logo,
-         k.name AS category_name, k.rank AS category_rank, k.show_on_display
+         p.image AS prize_image, p.sponsor_name, p.sponsor_logo, p.tag AS prize_tag, p.category_id,
+         k.name AS category_name, k.rank AS category_rank, k.show_on_display, k.requires_check
   FROM tickets t
   JOIN colors c ON c.id = t.color_id
   LEFT JOIN prizes p ON p.id = t.prize_id
@@ -131,7 +132,7 @@ function searchTickets({ colorId, number, status, assigned, page = 1, perPage = 
 // ============================================================================
 // Einlösung am Stand
 // ============================================================================
-function redeem({ colorId, number }, role) {
+function redeem({ colorId, number }, role, station = null) {
   colorId = int(colorId, 'Farbe'); number = int(number, 'Nummer');
   const result = db.transaction(() => {
     const t = findTicket(colorId, number);
@@ -140,17 +141,17 @@ function redeem({ colorId, number }, role) {
       return { result: 'not_found', color, number };
     }
     if (t.status !== 'open') {
-      log('redeem_repeat', { role, ticketId: t.id, prizeId: t.prize_id });
+      log('redeem_repeat', { role, station, ticketId: t.id, prizeId: t.prize_id });
       return { result: 'repeat', ticket: t };
     }
     const ts = now();
     if (t.prize_id) {
-      db.prepare("UPDATE tickets SET status = 'won', redeemed_at = ? WHERE id = ?").run(ts, t.id);
-      log('redeem_win', { role, ticketId: t.id, prizeId: t.prize_id });
+      db.prepare("UPDATE tickets SET status = 'won', redeemed_at = ?, redeemed_station = ? WHERE id = ?").run(ts, station, t.id);
+      log('redeem_win', { role, station, ticketId: t.id, prizeId: t.prize_id });
       return { result: 'win', ticket: getTicket(t.id) };
     }
-    db.prepare("UPDATE tickets SET status = 'blank', redeemed_at = ? WHERE id = ?").run(ts, t.id);
-    log('redeem_blank', { role, ticketId: t.id });
+    db.prepare("UPDATE tickets SET status = 'blank', redeemed_at = ?, redeemed_station = ? WHERE id = ?").run(ts, station, t.id);
+    log('redeem_blank', { role, station, ticketId: t.id });
     return { result: 'blank', ticket: getTicket(t.id) };
   })();
 
@@ -161,27 +162,103 @@ function redeem({ colorId, number }, role) {
   return result;
 }
 
-function issue(ticketId, role) {
+function issue(ticketId, role, station = null) {
   const t = getTicket(int(ticketId, 'Los'));
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status === 'issued') throw new AppError(`Preis wurde bereits ${fmtTime(t.issued_at)} ausgegeben`, 409);
   if (t.status !== 'won') throw new AppError('Dieses Los hat keinen offenen Gewinn', 409);
-  db.prepare("UPDATE tickets SET status = 'issued', issued_at = ? WHERE id = ?").run(now(), t.id);
-  log('issue', { role, ticketId: t.id, prizeId: t.prize_id });
+  // Vier-Augen-Check: Hauptpreise erst nach Freigabe durch die Standleitung
+  if (t.requires_check && !t.approved_at) {
+    const e = new AppError('HAUPTPREIS: erst von der Standleitung freigeben lassen', 423);
+    e.code = 'NEEDS_APPROVAL'; throw e;
+  }
+  db.prepare("UPDATE tickets SET status = 'issued', issued_at = ?, issued_station = ? WHERE id = ?").run(now(), station, t.id);
+  log('issue', { role, station, ticketId: t.id, prizeId: t.prize_id, details: t.approved_at ? { approved_by: t.approved_by, approved_at: t.approved_at } : null });
   changed();
   return getTicket(t.id);
 }
 
+// Vier-Augen-Check: Standleitung bestätigt per Admin-PIN (PIN wird in der Route geprüft)
+function approve(ticketId, role, station = null) {
+  const t = getTicket(int(ticketId, 'Los'));
+  if (!t) throw new AppError('Los nicht gefunden', 404);
+  if (t.status !== 'won') throw new AppError('Dieses Los hat keinen offenen Gewinn', 409);
+  const by = `Standleitung (Admin-PIN)${station ? ` an Kasse ${station}` : ''}`;
+  db.prepare('UPDATE tickets SET approved_at = ?, approved_by = ? WHERE id = ?').run(now(), by, t.id);
+  log('approve', { role: 'supervisor', station, ticketId: t.id, prizeId: t.prize_id, details: { approved_by: by } });
+  return getTicket(t.id);
+}
+
 // Einlösung zurücknehmen (Fehleingabe am Stand)
-function undo(ticketId, role) {
+function undo(ticketId, role, station = null) {
   const t = getTicket(int(ticketId, 'Los'));
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status === 'open') throw new AppError('Los ist bereits offen', 409);
-  db.prepare("UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL WHERE id = ?").run(t.id);
-  log('undo', { role, ticketId: t.id, prizeId: t.prize_id, details: { previous: t.status } });
+  db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
+    issued_station = NULL, approved_at = NULL, approved_by = NULL WHERE id = ?`).run(t.id);
+  log('undo', { role, station, ticketId: t.id, prizeId: t.prize_id, details: { previous: t.status } });
   changed();
   return getTicket(t.id);
 }
+
+// ============================================================================
+// Preis tauschen (Notfall): Preis unauffindbar / falsch beklebt
+// ============================================================================
+const FREE_UNITS_SQL = `p.quantity - p.missing_count - (SELECT COUNT(*) FROM tickets x WHERE x.prize_id = p.id)`;
+
+function swapOptions(ticketId, all = false) {
+  const t = getTicket(int(ticketId, 'Los'));
+  if (!t) throw new AppError('Los nicht gefunden', 404);
+  if (t.status !== 'won') throw new AppError('Tauschen geht nur bei einem Gewinn, der noch nicht übergeben wurde', 409);
+  const rows = db.prepare(`
+    SELECT p.id, p.title, p.tag, p.location, p.image, p.sponsor_name, k.name AS category_name, k.rank,
+      ${FREE_UNITS_SQL} AS free
+    FROM prizes p JOIN categories k ON k.id = p.category_id
+    WHERE p.id <> ? ${all ? '' : 'AND p.category_id = ?'}
+    ORDER BY (p.category_id = ?) DESC, k.rank, p.title COLLATE NOCASE`)
+    .all(...(all ? [t.prize_id, t.category_id] : [t.prize_id, t.category_id, t.category_id]))
+    .filter((p) => p.free > 0);
+  return { ticket: t, options: rows };
+}
+
+function swapPrize(ticketId, newPrizeId, station = null) {
+  ticketId = int(ticketId, 'Los'); newPrizeId = int(newPrizeId, 'Ersatzpreis');
+  const result = db.transaction(() => {
+    const t = getTicket(ticketId);
+    if (!t) throw new AppError('Los nicht gefunden', 404);
+    if (t.status !== 'won') throw new AppError('Tauschen geht nur bei einem Gewinn, der noch nicht übergeben wurde', 409);
+    if (t.prize_id === newPrizeId) throw new AppError('Das ist derselbe Preis');
+    const np = db.prepare(`SELECT p.*, ${FREE_UNITS_SQL} AS free FROM prizes p WHERE p.id = ?`).get(newPrizeId);
+    if (!np) throw new AppError('Ersatzpreis nicht gefunden', 404);
+    if (np.free <= 0) throw new AppError('Von diesem Ersatzpreis ist kein freies Exemplar mehr da', 409);
+
+    // alter Preis: ein Exemplar als "fehlend / zu prüfen" markieren
+    db.prepare('UPDATE prizes SET missing_count = MIN(quantity, missing_count + 1) WHERE id = ?').run(t.prize_id);
+    // Los umbuchen; der Tausch selbst war PIN-geschützt -> gilt als von der Standleitung freigegeben
+    const by = `Standleitung (Preis-Tausch)${station ? ` an Kasse ${station}` : ''}`;
+    db.prepare("UPDATE tickets SET prize_id = ?, assign_mode = 'fixed', approved_at = ?, approved_by = ? WHERE id = ?").run(newPrizeId, now(), by, t.id);
+    db.prepare(`INSERT INTO audit_logs (action, station, ticket_id, ticket_label, old_prize_id, old_title, new_prize_id, new_title, actor, note)
+      VALUES ('swap', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title, np.id, np.title, by, 'Alter Preis als fehlend / zu prüfen markiert');
+    log('swap', { role: 'supervisor', station, ticketId: t.id, prizeId: np.id,
+      details: { from: t.prize_title, to: np.title, fromPrizeId: t.prize_id, fromMode: t.assign_mode } });
+    return getTicket(t.id);
+  })();
+  changed();
+  return result;
+}
+
+// Fehlendes Exemplar wiedergefunden (Admin)
+function markFound(prizeId) {
+  const p = db.prepare('SELECT * FROM prizes WHERE id = ?').get(int(prizeId, 'Preis'));
+  if (!p) throw new AppError('Preis nicht gefunden', 404);
+  if (p.missing_count <= 0) throw new AppError('Kein fehlendes Exemplar vermerkt', 409);
+  db.prepare('UPDATE prizes SET missing_count = missing_count - 1 WHERE id = ?').run(p.id);
+  db.prepare("INSERT INTO audit_logs (action, old_prize_id, old_title, actor, note) VALUES ('missing_found', ?, ?, 'Admin', 'Fehlendes Exemplar wiedergefunden')").run(p.id, p.title);
+  changed();
+}
+
+const auditLog = () => db.prepare('SELECT * FROM audit_logs ORDER BY id DESC').all();
 
 function pendingPickups() {
   return db.prepare(`${TICKET_SELECT} WHERE t.status = 'won' ORDER BY t.redeemed_at`).all();
@@ -196,13 +273,13 @@ const listCategories = () => db.prepare(`
   SELECT k.*, COUNT(p.id) AS prize_count FROM categories k
   LEFT JOIN prizes p ON p.category_id = k.id GROUP BY k.id ORDER BY k.rank, k.id`).all();
 
-function saveCategory(id, { name, rank, show_on_display }) {
+function saveCategory(id, { name, rank, show_on_display, requires_check }) {
   name = String(name || '').trim();
   if (!name || name.length > 40) throw new AppError('Name fehlt oder ist zu lang');
-  const r = int(rank ?? 0, 'Rang'); const s = show_on_display ? 1 : 0;
+  const r = int(rank ?? 0, 'Rang'); const s = show_on_display ? 1 : 0; const c = requires_check ? 1 : 0;
   try {
-    if (id) db.prepare('UPDATE categories SET name = ?, rank = ?, show_on_display = ? WHERE id = ?').run(name, r, s, id);
-    else return db.prepare('INSERT INTO categories (name, rank, show_on_display) VALUES (?,?,?)').run(name, r, s).lastInsertRowid;
+    if (id) db.prepare('UPDATE categories SET name = ?, rank = ?, show_on_display = ?, requires_check = ? WHERE id = ?').run(name, r, s, c, id);
+    else return db.prepare('INSERT INTO categories (name, rank, show_on_display, requires_check) VALUES (?,?,?,?)').run(name, r, s, c).lastInsertRowid;
   } catch (e) {
     if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') throw new AppError('Kategorie existiert bereits');
     throw e;
@@ -233,7 +310,7 @@ function listPrizes() {
     ORDER BY c.sort_order, t.number`).all();
   const byPrize = new Map();
   for (const t of tickets) (byPrize.get(t.prize_id) || byPrize.set(t.prize_id, []).get(t.prize_id)).push(t);
-  return prizes.map((p) => ({ ...p, unassigned: p.quantity - p.assigned, tickets: byPrize.get(p.id) || [] }));
+  return prizes.map((p) => ({ ...p, unassigned: p.quantity - p.missing_count - p.assigned, tickets: byPrize.get(p.id) || [] }));
 }
 
 function validatePrize(input) {
@@ -249,13 +326,14 @@ function validatePrize(input) {
     description: clip(input.description, 1000),
     location: clip(input.location, 120),
     sponsor_name: clip(input.sponsor_name, 120),
+    tag: clip(input.tag, 40),
   };
 }
 
 function createPrize(input, files) {
   const p = validatePrize(input);
-  const id = db.prepare(`INSERT INTO prizes (title, description, category_id, quantity, location, sponsor_name, image, sponsor_logo)
-    VALUES (@title, @description, @category_id, @quantity, @location, @sponsor_name, @image, @sponsor_logo)`)
+  const id = db.prepare(`INSERT INTO prizes (title, description, category_id, quantity, location, sponsor_name, tag, image, sponsor_logo)
+    VALUES (@title, @description, @category_id, @quantity, @location, @sponsor_name, @tag, @image, @sponsor_logo)`)
     .run({ ...p, image: files.image || null, sponsor_logo: files.sponsor_logo || null }).lastInsertRowid;
   log('admin_prize_create', { role: 'admin', prizeId: id, details: { title: p.title } });
   changed();
@@ -268,7 +346,7 @@ function updatePrize(id, input, files) {
   if (!old) throw new AppError('Preis nicht gefunden', 404);
   const p = validatePrize(input);
   const assigned = db.prepare('SELECT COUNT(*) n FROM tickets WHERE prize_id = ?').get(id).n;
-  if (p.quantity < assigned) throw new AppError(`Es sind bereits ${assigned} Lose zugewiesen – Anzahl kann nicht kleiner sein`, 409);
+  if (p.quantity < assigned + old.missing_count) throw new AppError(`Es sind bereits ${assigned} Lose zugewiesen${old.missing_count ? ` und ${old.missing_count} fehlend` : ''} – Anzahl kann nicht kleiner sein`, 409);
   const obsolete = [];
   const pick = (field, removeFlag) => {
     if (files[field]) { if (old[field]) obsolete.push(old[field]); return files[field]; }
@@ -278,7 +356,7 @@ function updatePrize(id, input, files) {
   const image = pick('image', input.remove_image);
   const logo = pick('sponsor_logo', input.remove_sponsor_logo);
   db.prepare(`UPDATE prizes SET title=@title, description=@description, category_id=@category_id, quantity=@quantity,
-    location=@location, sponsor_name=@sponsor_name, image=@image, sponsor_logo=@sponsor_logo,
+    location=@location, sponsor_name=@sponsor_name, tag=@tag, image=@image, sponsor_logo=@sponsor_logo,
     updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=@id`)
     .run({ ...p, image, sponsor_logo: logo, id });
   changed();
@@ -307,7 +385,7 @@ function assignFixed({ prizeId, colorId, number }) {
   db.transaction(() => {
     const prize = db.prepare('SELECT p.*, (SELECT COUNT(*) FROM tickets WHERE prize_id = p.id) assigned FROM prizes p WHERE id = ?').get(prizeId);
     if (!prize) throw new AppError('Preis nicht gefunden', 404);
-    if (prize.assigned >= prize.quantity) throw new AppError('Alle Exemplare dieses Preises sind bereits zugewiesen', 409);
+    if (prize.assigned >= prize.quantity - prize.missing_count) throw new AppError('Alle Exemplare dieses Preises sind bereits zugewiesen', 409);
     const t = findTicket(colorId, number);
     if (!t) throw new AppError('Dieses Los existiert nicht – erst im Bulk-Generator anlegen', 404);
     if (t.status !== 'open') throw new AppError('Los wurde bereits eingelöst', 409);
@@ -343,7 +421,7 @@ function planRandom({ colorIds, blanksRemain }) {
   const pool = db.prepare(`SELECT id FROM tickets WHERE status = 'open' AND prize_id IS NULL
     AND color_id IN (${ids.map(() => '?').join(',')})`).all(...ids).map((r) => r.id);
   const units = [];
-  for (const p of db.prepare(`SELECT p.id, p.quantity - (SELECT COUNT(*) FROM tickets t WHERE t.prize_id = p.id) AS free
+  for (const p of db.prepare(`SELECT p.id, p.quantity - p.missing_count - (SELECT COUNT(*) FROM tickets t WHERE t.prize_id = p.id) AS free
       FROM prizes p JOIN categories k ON k.id = p.category_id ORDER BY k.rank, p.id`).all()) {
     for (let i = 0; i < p.free; i++) units.push(p.id);
   }
@@ -387,13 +465,20 @@ function stats() {
   for (const k of Object.keys(t)) t[k] = t[k] || 0;
   const redeemed = t.won + t.issued + t.blank;
   const categories = db.prepare(`
-    SELECT k.id, k.name, k.rank, k.show_on_display,
+    SELECT k.id, k.name, k.rank, k.show_on_display, k.requires_check,
       COALESCE((SELECT SUM(quantity) FROM prizes WHERE category_id = k.id), 0) AS units,
+      COALESCE((SELECT SUM(missing_count) FROM prizes WHERE category_id = k.id), 0) AS missing,
       (SELECT COUNT(*) FROM tickets t JOIN prizes p ON p.id = t.prize_id WHERE p.category_id = k.id) AS assigned,
       (SELECT COUNT(*) FROM tickets t JOIN prizes p ON p.id = t.prize_id WHERE p.category_id = k.id AND t.status IN ('won','issued')) AS won,
       (SELECT COUNT(*) FROM tickets t JOIN prizes p ON p.id = t.prize_id WHERE p.category_id = k.id AND t.status = 'issued') AS issued
     FROM categories k ORDER BY k.rank`).all()
-    .map((c) => ({ ...c, remaining: c.units - c.won }));
+    .map((c) => ({ ...c, remaining: Math.max(0, c.units - c.missing - c.won) }));
+  const stations = db.prepare(`SELECT redeemed_station AS station, COUNT(*) redeemed,
+      SUM(status IN ('won','issued')) wins, SUM(status = 'blank') blanks
+    FROM tickets WHERE status <> 'open' GROUP BY redeemed_station ORDER BY redeemed_station`).all();
+  const issuedBy = Object.fromEntries(db.prepare(`SELECT issued_station s, COUNT(*) n FROM tickets
+    WHERE status = 'issued' GROUP BY issued_station`).all().map((r) => [r.s ?? 'null', r.n]));
+  for (const s of stations) s.issued = issuedBy[s.station ?? 'null'] || 0;
   const units = categories.reduce((s, c) => s + c.units, 0);
   const hourly = db.prepare(`SELECT strftime('%H', ts, 'localtime') AS hour, COUNT(*) n FROM event_log
     WHERE type IN ('redeem_win','redeem_blank') AND ts >= datetime('now','-24 hours') GROUP BY hour ORDER BY hour`).all();
@@ -407,8 +492,45 @@ function stats() {
     plannedBlankRate: t.total ? (t.total - t.with_prize) / t.total : 0,
     prizeUnits: units,
     unassignedUnits: units - t.with_prize,
-    categories, colors: listColors(), hourly, recent,
+    categories, colors: listColors(), hourly, recent, stations,
+    missingTotal: categories.reduce((s, c) => s + c.missing, 0),
+    rush: rushState(),
   };
+}
+
+// ============================================================================
+// Endspurt-Modus
+// ============================================================================
+// Restbestand der zwei wertvollsten Kategorien (für Zähler + Banner-Platzhalter)
+function topCounts() {
+  const cats = db.prepare(`SELECT k.id, k.name, k.rank,
+      COALESCE((SELECT SUM(quantity - missing_count) FROM prizes WHERE category_id = k.id), 0)
+      - (SELECT COUNT(*) FROM tickets t JOIN prizes p ON p.id = t.prize_id WHERE p.category_id = k.id AND t.status IN ('won','issued')) AS remaining
+    FROM categories k ORDER BY k.rank, k.id LIMIT 2`).all();
+  return cats.map((c) => ({ name: c.name, remaining: Math.max(0, c.remaining) }));
+}
+
+function rushState() {
+  const counts = topCounts();
+  const text = getSetting('rush_text', '')
+    .replace(/\{hauptpreise\}/gi, String(counts[0]?.remaining ?? 0))
+    .replace(/\{mittelpreise\}/gi, String(counts[1]?.remaining ?? 0));
+  return { enabled: getSetting('rush_enabled', '0') === '1', text, template: getSetting('rush_text', '') };
+}
+
+function setRush({ enabled, text }) {
+  if (text !== undefined) {
+    const t = String(text).trim();
+    if (t.length > 200) throw new AppError('Banner-Text ist zu lang (max. 200 Zeichen)');
+    setSetting('rush_text', t);
+  }
+  if (enabled !== undefined) setSetting('rush_enabled', enabled ? '1' : '0');
+  log('admin_rush', { role: 'admin', details: { enabled: !!enabled } });
+  const state = rushState();
+  events.send('rush', state, 'public');
+  events.send('rush', state, 'staff');
+  changed();
+  return state;
 }
 
 function publicWin(t) {
@@ -421,17 +543,18 @@ function publicWin(t) {
 
 function displayState() {
   const prizes = db.prepare(`
-    SELECT p.id, p.title, p.description, p.image, p.sponsor_name, p.sponsor_logo, p.quantity, k.name AS category,
+    SELECT p.id, p.title, p.description, p.image, p.sponsor_name, p.sponsor_logo, p.quantity, p.missing_count, k.name AS category,
       COALESCE((SELECT COUNT(*) FROM tickets t WHERE t.prize_id = p.id AND t.status IN ('won','issued')), 0) AS won
     FROM prizes p JOIN categories k ON k.id = p.category_id
     WHERE k.show_on_display = 1 ORDER BY k.rank, p.title COLLATE NOCASE`).all()
-    .map((p) => ({ ...p, remaining: p.quantity - p.won }));
+    .map((p) => ({ ...p, remaining: Math.max(0, p.quantity - p.missing_count - p.won) }));
   const s = db.prepare(`SELECT COUNT(*) total, SUM(status <> 'open') redeemed, SUM(status IN ('won','issued')) wins FROM tickets`).get();
   const lastWins = db.prepare(`${TICKET_SELECT} WHERE t.status IN ('won','issued') AND k.show_on_display = 1 ORDER BY t.redeemed_at DESC LIMIT 6`).all().map(publicWin);
   const sponsors = db.prepare("SELECT DISTINCT sponsor_name AS name, sponsor_logo AS logo FROM prizes WHERE sponsor_name <> '' ORDER BY sponsor_name COLLATE NOCASE").all();
   return {
     eventName: getSetting('event_name', 'Tombola'),
     prizes, lastWins, sponsors,
+    counts: topCounts(), rush: rushState(),
     totals: { total: s.total || 0, redeemed: s.redeemed || 0, wins: s.wins || 0 },
   };
 }
@@ -450,11 +573,36 @@ function changed() {
 // ============================================================================
 // Wartung
 // ============================================================================
+// Testlauf zurücksetzen: alle Lose wieder offen, Preis-Tausche rückgängig, Protokolle leeren.
+// Preise, Farben, Kategorien, Zonen und Zuweisungen bleiben erhalten.
+function resetTestRun() {
+  return db.transaction(() => {
+    // Tausche in umgekehrter Reihenfolge zurückdrehen (ursprüngliche Zuweisung wiederherstellen)
+    const swaps = db.prepare("SELECT ticket_id, details FROM event_log WHERE type = 'swap' ORDER BY id DESC").all();
+    const back = db.prepare('UPDATE tickets SET prize_id = ?, assign_mode = ? WHERE id = ? AND EXISTS (SELECT 1 FROM prizes WHERE id = ?)');
+    let reverted = 0;
+    for (const s of swaps) {
+      try {
+        const d = JSON.parse(s.details || '{}');
+        if (s.ticket_id && d.fromPrizeId) reverted += back.run(d.fromPrizeId, d.fromMode || 'fixed', s.ticket_id, d.fromPrizeId).changes;
+      } catch { /* kaputter Eintrag: überspringen */ }
+    }
+    const r = db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
+      issued_station = NULL, approved_at = NULL, approved_by = NULL`).run();
+    db.prepare('UPDATE prizes SET missing_count = 0').run();
+    db.prepare('DELETE FROM audit_logs').run();
+    db.prepare('DELETE FROM event_log').run();
+    setSetting('rush_enabled', '0');
+    log('admin_reset_testrun', { role: 'admin', details: { tickets: r.changes, swapsReverted: reverted } });
+    return { reset: r.changes, swapsReverted: reverted };
+  })();
+}
+
 function resetRedemptions() {
-  const r = db.prepare("UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL WHERE status <> 'open'").run();
-  log('admin_reset_redemptions', { role: 'admin', details: { reset: r.changes } });
+  const res = resetTestRun();
+  events.send('rush', rushState(), 'public');
   changed();
-  return { reset: r.changes };
+  return res;
 }
 
 function wipeAll() {
@@ -463,6 +611,7 @@ function wipeAll() {
     db.prepare('DELETE FROM tickets').run();
     db.prepare('DELETE FROM prizes').run();
     db.prepare('DELETE FROM event_log').run();
+    db.prepare('DELETE FROM audit_logs').run();
   })();
   log('admin_wipe', { role: 'admin' });
   changed();
@@ -472,7 +621,8 @@ function wipeAll() {
 module.exports = {
   AppError, listColors, createColor, updateColor, deleteColor,
   bulkGenerate, deleteTicketRange, searchTickets, getTicket,
-  redeem, issue, undo, pendingPickups,
+  redeem, issue, undo, pendingPickups, approve, swapOptions, swapPrize, markFound, auditLog,
+  rushState, setRush, topCounts,
   listCategories, saveCategory, deleteCategory,
   listPrizes, createPrize, updatePrize, deletePrize,
   assignFixed, unassign, planRandom, distributeRandom, resetRandom,

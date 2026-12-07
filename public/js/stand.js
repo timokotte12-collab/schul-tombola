@@ -11,12 +11,15 @@ const state = {
   settings: { consolationEnabled: false, consolationThreshold: 5 },
   blanks: Number(sessionStorage.getItem('tombola.blanks')) || 0,
   history: JSON.parse(sessionStorage.getItem('tombola.history') || '[]'),
+  station: Number(localStorage.getItem('tombola.station')) || null,
+  modal: null,              // offenes Sheet (Kasse / PIN / Tausch)
 };
 
 const els = {
   colors: $('#colors'), ticket: $('#ticket'), tColor: $('#tColor'), tNum: $('#tNum'),
   check: $('#checkBtn'), result: $('#result'), pickups: $('#pickups'), pickCount: $('#pickCount'),
   history: $('#history'), barStats: $('#barStats'), live: $('#live'), sound: $('#soundBtn'),
+  station: $('#stationBtn'), sheet: $('#sheet'),
   consol: $('#consol'), consolDots: $('#consolDots'), consolCount: $('#consolCount'),
 };
 
@@ -55,7 +58,7 @@ function renderConsol() {
 }
 
 function renderHistory() {
-  const label = { win: 'Gewinn', blank: 'Niete', repeat: 'Schon eingelöst', not_found: 'Unbekannt', issued: 'Ausgegeben', undo: 'Zurückgenommen' };
+  const label = { win: 'Gewinn', blank: 'Niete', repeat: 'Schon eingelöst', not_found: 'Unbekannt', issued: 'Ausgegeben', undo: 'Zurückgenommen', swap: 'Getauscht' };
   els.history.innerHTML = state.history.length ? state.history.map((h) => `
     <li><span class="dot" style="background:${esc(h.hex)}"></span><span class="tk">${esc(h.color)} ${h.number}</span>
       <span class="meta"><span>${esc(label[h.kind] || h.kind)}${h.prize ? ` · ${esc(h.prize)}` : ''}</span><small>${fmtTime(h.at)}</small></span></li>`).join('')
@@ -71,10 +74,11 @@ function pushHistory(kind, t, extra = {}) {
 
 async function loadPickups() {
   const list = await api('/api/pickups');
+  state.pickups = list;
   els.pickCount.textContent = list.length;
   els.pickups.innerHTML = list.length ? list.map((t) => `
     <li><span class="dot" style="background:${esc(t.color_hex)}"></span><span class="tk">${esc(t.color_name)} ${t.number}</span>
-      <span class="meta"><span>${esc(t.prize_title)}</span><small>${esc(t.prize_location || 'kein Lagerplatz')} · ${ago(t.redeemed_at)}</small></span>
+      <span class="meta"><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${needsCheck(t) ? ' <span class="chip chip--main">Hauptpreis</span>' : ''}</span><small>${esc(t.prize_location || 'kein Lagerplatz')} · ${ago(t.redeemed_at)}</small></span>
       <button class="btn btn--sm" data-issue="${t.id}" aria-label="Als ausgegeben markieren">${icon.check}</button></li>`).join('')
     : '<li class="empty">Alles abgeholt.</li>';
 }
@@ -125,26 +129,8 @@ function showResult(r) {
   let html = '';
 
   if (r.result === 'win') {
-    const isMain = Boolean(t.show_on_display);
-    html = `<div class="res res--win">
-      <div class="res__head"><h2 class="res__title">Gewinn!</h2>${ticketChip(t)}</div>
-      <div class="prize ${t.prize_image ? 'prize--img' : ''}">
-        ${t.prize_image ? `<img class="prize__img" src="/uploads/${esc(t.prize_image)}" alt="">` : ''}
-        <div>
-          <span class="prize__cat">${esc(t.category_name)}</span>
-          <h3 class="prize__title">${esc(t.prize_title)}</h3>
-          ${t.prize_description ? `<p class="prize__desc">${esc(t.prize_description)}</p>` : ''}
-          <div class="where">${icon.pin}<div><small>Lagerplatz</small><strong>${esc(t.prize_location || 'nicht hinterlegt')}</strong></div></div>
-          ${t.sponsor_name ? `<div class="sponsor">${t.sponsor_logo ? `<img src="/uploads/${esc(t.sponsor_logo)}" alt="">` : ''}<span>gesponsert von ${esc(t.sponsor_name)}</span></div>` : ''}
-        </div>
-      </div>
-      <div class="res__actions">
-        <button class="btn btn--primary btn--xl" data-act="issue">${icon.check} Preis ausgegeben</button>
-        <button class="btn btn--xl" data-act="later">Später abholen</button>
-        <button class="btn btn--ghost" data-act="undo">${icon.undo} Rückgängig</button>
-      </div>
-      <p class="res__hint">Neue Ziffer tippen = nächstes Los (Gewinn bleibt in „Abholung offen“).</p>
-    </div>`;
+    const isMain = Boolean(t.show_on_display || t.requires_check);
+    html = winHtml(t);
     sound.play(isMain ? 'main' : 'win');
     confetti({ colors: [t.color_hex, '#FFC531', '#16130E', '#FFFFFF'], count: isMain ? 260 : 150, spread: isMain ? 1.4 : 1 });
     if (isMain) setTimeout(() => confetti({ colors: [t.color_hex, '#FFC531', '#16130E'], count: 140, origin: { x: 0.2, y: 0.6 } }), 450);
@@ -211,6 +197,149 @@ function showResult(r) {
   els.result.querySelector('[data-act]')?.focus({ preventScroll: true });
 }
 
+const needsCheck = (t) => Boolean(t.requires_check) && !t.approved_at && t.status === 'won';
+
+function winHtml(t) {
+  const locked = needsCheck(t);
+  return `<div class="res res--win ${t.requires_check ? 'res--main' : ''}">
+      ${t.requires_check ? `<div class="mainbanner ${locked ? '' : 'is-ok'}" role="alert">${icon.warn}<div>
+        <strong>HAUPTPREIS! Bitte von der Standleitung gegenprüfen lassen</strong>
+        <span>${locked ? 'Übergabe ist gesperrt, bis die Standleitung mit der Admin-PIN freigibt.' : `✓ Freigegeben – ${esc(t.approved_by || 'Standleitung')}, ${fmtTime(t.approved_at)}`}</span></div></div>` : ''}
+      <div class="res__head"><h2 class="res__title">Gewinn!</h2>${ticketChip(t)}</div>
+      <div class="prize ${t.prize_image ? 'prize--img' : ''}">
+        ${t.prize_image ? `<img class="prize__img" src="/uploads/${esc(t.prize_image)}" alt="">` : ''}
+        <div>
+          <span class="prize__cat">${esc(t.category_name)}</span>
+          <h3 class="prize__title">${esc(t.prize_title)}</h3>
+          ${t.prize_description ? `<p class="prize__desc">${esc(t.prize_description)}</p>` : ''}
+          <div class="where-row">
+            <div class="where">${icon.pin}<div><small>Lagerplatz / Zone</small><strong>${esc(t.prize_location || 'nicht hinterlegt')}</strong></div></div>
+            ${t.prize_tag ? `<div class="where where--tag"><div><small>Preis-Tag</small><strong class="mono">${esc(t.prize_tag)}</strong></div></div>` : ''}
+          </div>
+          ${t.sponsor_name ? `<div class="sponsor">${t.sponsor_logo ? `<img src="/uploads/${esc(t.sponsor_logo)}" alt="">` : ''}<span>gesponsert von ${esc(t.sponsor_name)}</span></div>` : ''}
+        </div>
+      </div>
+      <div class="res__actions">
+        ${locked ? `<button class="btn btn--danger btn--xl" data-act="approve">${icon.check} Standleitung freigeben</button>` : ''}
+        <button class="btn btn--primary btn--xl" data-act="issue" ${locked ? 'disabled aria-disabled="true"' : ''}>${icon.check} Preis übergeben (Abhaken)</button>
+        <button class="btn btn--xl" data-act="later">Später abholen</button>
+        <button class="btn btn--ghost" data-act="undo">${icon.undo} Rückgängig</button>
+        <button class="btn btn--ghost btn--danger-ghost" data-act="swap">Preis tauschen (Notfall)</button>
+      </div>
+      <p class="res__hint">Neue Ziffer tippen = nächstes Los (Gewinn bleibt in „Abholung offen“).</p>
+    </div>`;
+}
+
+function rerenderWin(t) {
+  state.result = { result: 'win', ticket: t };
+  els.result.innerHTML = winHtml(t);
+  els.result.querySelector('[data-act]:not([disabled])')?.focus({ preventScroll: true });
+}
+
+// --- Sheets: Kasse, PIN-Pad (ohne Systemtastatur), Preis-Tausch -----------------------
+function openSheet(html, onClick) {
+  els.sheet.innerHTML = `<div class="sheet__card">${html}</div>`;
+  els.sheet.hidden = false;
+  state.modal = { onClick };
+}
+function closeSheet() {
+  els.sheet.hidden = true; els.sheet.innerHTML = '';
+  const m = state.modal; state.modal = null;
+  m?.onClose?.();
+}
+
+function renderStation() {
+  els.station.textContent = state.station ? `Kasse ${state.station}` : 'Kasse wählen';
+  els.station.classList.toggle('is-unset', !state.station);
+}
+
+function pickStation() {
+  openSheet(`<h2>An welcher Kasse steht dieses iPad?</h2>
+    <p class="muted">Wird im Abschlussbericht pro Kasse ausgewertet.</p>
+    <div class="station-grid">${[1, 2, 3, 4, 5].map((n) => `<button class="station-pick ${n === state.station ? 'is-on' : ''}" data-st="${n}">${n}</button>`).join('')}</div>
+    ${state.station ? '<button class="btn btn--ghost" data-close>Abbrechen</button>' : ''}`, (e) => {
+    const n = Number(e.target.closest('[data-st]')?.dataset.st);
+    if (n) { state.station = n; localStorage.setItem('tombola.station', n); renderStation(); closeSheet(); toast(`Dieses iPad ist jetzt Kasse ${n}`); }
+    else if (e.target.closest('[data-close]')) closeSheet();
+  });
+}
+
+// PIN über Bildschirm-Ziffernblock – Promise liefert PIN oder null
+function askPin(title, hint) {
+  return new Promise((resolve) => {
+    let pin = '';
+    const draw = () => { const o = els.sheet.querySelector('.pin-dots'); if (o) o.innerHTML = pin ? '•'.repeat(pin.length) : '<span class="muted">Admin-PIN</span>'; };
+    openSheet(`<h2>${esc(title)}</h2><p class="muted">${esc(hint)}</p>
+      <div class="pin-dots mono" aria-live="polite"></div>
+      <div class="numpad numpad--pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-p="${n}">${n}</button>`).join('')}
+        <button data-p="clear" class="numpad__fn">C</button><button data-p="0">0</button><button data-p="del" class="numpad__fn" aria-label="Löschen">${icon.del}</button></div>
+      <div class="sheet__actions"><button class="btn btn--ghost btn--xl" data-close>Abbrechen</button><button class="btn btn--primary btn--xl" data-ok>Bestätigen</button></div>`,
+    (e) => {
+      const k = e.target.closest('[data-p]')?.dataset.p;
+      if (k) state.modal.key(k);
+      else if (e.target.closest('[data-ok]')) state.modal.key('ok');
+      else if (e.target.closest('[data-close]')) closeSheet();
+    });
+    let done = false;
+    state.modal.key = (k) => {
+      if (k === 'ok') { if (pin.length >= 4) { done = true; closeSheet(); resolve(pin); } return; }
+      if (k === 'clear') pin = ''; else if (k === 'del') pin = pin.slice(0, -1); else if (/^\d$/.test(k) && pin.length < 12) pin += k;
+      draw();
+    };
+    state.modal.onClose = () => { if (!done) resolve(null); };
+    draw();
+  });
+}
+
+async function approveTicket(t) {
+  for (;;) {
+    const pin = await askPin('Vier-Augen-Check', `Standleitung: ${t.prize_title} (${t.color_name} ${t.number}) mit Admin-PIN freigeben.`);
+    if (!pin) return null;
+    try {
+      const nt = await api(`/api/tickets/${t.id}/approve`, { method: 'POST', body: { pin } });
+      sound.play('tap'); toast('Hauptpreis freigegeben – jetzt übergeben');
+      return nt;
+    } catch (e) { sound.play('error'); toast(e.message, 'error'); if (!/PIN/.test(e.message)) return null; }
+  }
+}
+
+async function swapFlow(t) {
+  let pin, all = false, data;
+  for (;;) {
+    pin = await askPin('Preis tauschen (Notfall)', 'Nur für die Standleitung: Admin-PIN eingeben.');
+    if (!pin) return;
+    try { data = await api(`/api/tickets/${t.id}/swap-options`, { method: 'POST', body: { pin, all } }); break; }
+    catch (e) { sound.play('error'); toast(e.message, 'error'); if (!/PIN/.test(e.message)) return; }
+  }
+  const draw = () => openSheet(`<h2>Ersatzpreis wählen</h2>
+    <p class="muted">„${esc(t.prize_title)}“ wird als <b>fehlend / zu prüfen</b> markiert. Los ${esc(t.color_name)} ${t.number} bekommt den gewählten Preis.</p>
+    <label class="switch-row"><input type="checkbox" data-all ${all ? 'checked' : ''}> Alle Kategorien anzeigen</label>
+    <ul class="swap-list">${data.options.length ? data.options.map((p) => `<li><button data-pid="${p.id}">
+        <span><b>${esc(p.title)}</b><small>${esc(p.category_name)}${p.sponsor_name ? ` · ${esc(p.sponsor_name)}` : ''}</small></span>
+        <span class="swap-where"><small>${esc(p.location || 'kein Lagerplatz')}</small>${p.tag ? `<b class="tag">${esc(p.tag)}</b>` : ''}<em>${p.free} frei</em></span></button></li>`).join('')
+      : '<li class="empty">Keine freien Preise${all ? "" : " in dieser Kategorie – „Alle Kategorien“ probieren"}.</li>'}</ul>
+    <div class="sheet__actions"><button class="btn btn--ghost btn--xl" data-close>Abbrechen</button></div>`, async (e) => {
+    if (e.target.closest('[data-all]')) {
+      all = e.target.checked;
+      try { data = await api(`/api/tickets/${t.id}/swap-options`, { method: 'POST', body: { pin, all } }); draw(); } catch (ex) { toast(ex.message, 'error'); }
+      return;
+    }
+    if (e.target.closest('[data-close]')) return closeSheet();
+    const pid = Number(e.target.closest('[data-pid]')?.dataset.pid);
+    if (!pid) return;
+    try {
+      const nt = await api(`/api/tickets/${t.id}/swap`, { method: 'POST', body: { pin, newPrizeId: pid } });
+      closeSheet();
+      sound.play('win');
+      toast(`Getauscht: ${nt.prize_title} – ${nt.prize_location || 'kein Lagerplatz'}${nt.prize_tag ? ` · Tag ${nt.prize_tag}` : ''}`, 'ok', 6000);
+      pushHistory('swap', nt);
+      rerenderWin(nt); els.result.hidden = false;
+      loadPickups();
+    } catch (ex) { sound.play('error'); toast(ex.message, 'error'); }
+  });
+  draw();
+}
+
 function closeResult() {
   state.result = null;
   els.result.hidden = true;
@@ -220,7 +349,14 @@ function closeResult() {
 async function resultAction(act) {
   const t = state.result?.ticket;
   try {
+    if (act === 'approve') {
+      const nt = await approveTicket(t);
+      if (nt) rerenderWin(nt);
+      return;
+    }
+    if (act === 'swap') return swapFlow(t);
     if (act === 'issue') {
+      if (needsCheck(t)) { const nt = await approveTicket(t); if (nt) rerenderWin(nt); return; }
       await api(`/api/tickets/${t.id}/issue`, { method: 'POST' });
       toast(`${t.color_name} ${t.number}: ${t.prize_title} ausgegeben`);
       pushHistory('issued', t);
@@ -256,17 +392,34 @@ els.result.addEventListener('click', (e) => {
 els.pickups.addEventListener('click', async (e) => {
   const id = e.target.closest('[data-issue]')?.dataset.issue;
   if (!id) return;
-  try { const t = await api(`/api/tickets/${id}/issue`, { method: 'POST' }); toast(`${t.prize_title} ausgegeben`); pushHistory('issued', t); loadPickups(); }
+  try {
+    const cur = state.pickups.find((p) => p.id === Number(id));
+    if (cur && needsCheck(cur) && !(await approveTicket(cur))) return;
+    const t = await api(`/api/tickets/${id}/issue`, { method: 'POST' }); toast(`${t.prize_title} ausgegeben`); pushHistory('issued', t); loadPickups();
+  }
   catch (ex) { toast(ex.message, 'error'); }
 });
 $('#consolReset').addEventListener('click', () => { state.blanks = 0; sessionStorage.setItem('tombola.blanks', 0); renderConsol(); toast('Nieten-Zähler zurückgesetzt'); });
 $('#logoutBtn').addEventListener('click', logout);
+els.station.addEventListener('click', pickStation);
+els.sheet.addEventListener('click', (e) => {
+  if (e.target === els.sheet) return closeSheet();
+  state.modal?.onClick?.(e);
+});
 
 const renderSound = () => { els.sound.innerHTML = sound.enabled ? icon.sound : icon.mute; els.sound.setAttribute('aria-pressed', sound.enabled); };
 els.sound.addEventListener('click', () => { sound.enabled = !sound.enabled; renderSound(); if (sound.enabled) sound.play('tap'); });
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (state.modal) {
+    if (e.key === 'Escape') closeSheet();
+    else if (state.modal.key) {
+      const k = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : e.key === 'Enter' ? 'ok' : null;
+      if (k) { state.modal.key(k); e.preventDefault(); }
+    }
+    return;
+  }
   const key = e.key.toLowerCase();
   if (/^\d$/.test(e.key)) { press(e.key); flash(e.key); e.preventDefault(); return; }
   if (e.key === 'Backspace') { press('del'); flash('del'); e.preventDefault(); return; }
@@ -302,7 +455,8 @@ function flash(k) {
   document.title = `Ausgabe · ${settings.eventName}`;
   // Admin-Knopf immer sichtbar; mit Stand-PIN angemeldet -> erst Admin-PIN abfragen
   if (me.role !== 'admin') $('#adminLink').href = '/login?next=%2Fadmin&admin=1';
-  renderColors(); renderConsol(); renderHistory(); renderStats(stats);
+  renderColors(); renderConsol(); renderHistory(); renderStats(stats); renderStation();
+  if (!state.station) pickStation();
   loadPickups();
   live('staff', {
     settings: (s) => {

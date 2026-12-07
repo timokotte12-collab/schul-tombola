@@ -52,8 +52,19 @@ Datenmodell: [schema.sql](schema.sql) (Farben, Kategorien, Preise mit Anzahl, Lo
 1. Admin → Farben & Lose: Farben prüfen, Bulk-Generator (z. B. 1–200 für alle Farben).
 2. Preise anlegen (Lagerplatz eintragen!), Hauptpreise ggf. fest zuweisen (Verteilung → Feste Zuweisung).
 3. Verteilung → Zufallsverteilung (Vorschau zeigt Gewinnchance und Nieten).
-4. Testlauf am Stand, danach Einstellungen → „Alle Einlösungen zurücksetzen".
+4. Testlauf am Stand, danach Einstellungen → „Testdaten zurücksetzen" (2× bestätigen + Admin-PIN).
 5. Beamer: `/display` im Browser öffnen, einmal klicken (Vollbild + Ton).
+6. Gegen Ende: Übersicht → **Endspurt-Modus** einschalten (Banner läuft live auf dem Beamer).
+7. Danach: Übersicht → **„Abschlussbericht erstellen (PDF)"** → im Druckdialog „Als PDF speichern".
+
+## Kassen, Vier-Augen-Check, Notfall-Tausch
+
+- **Kasse 1–5:** Jedes iPad fragt beim ersten Start, welche Kasse es ist (oben rechts änderbar). Einlösungen und Ausgaben werden pro Kasse gezählt und im Abschlussbericht aufgeschlüsselt.
+- **Hauptpreis-Check:** Für Kategorien mit Haken „4-Augen" (Einstellungen → Kategorien; Hauptpreis ist vorbelegt) ist „Preis übergeben (Abhaken)" gesperrt, bis die Standleitung am iPad die **Admin-PIN** eingibt. Die Freigabe wird mit Zeit und Kasse protokolliert.
+- **Preis tauschen (Notfall):** Auf dem Gewinn-Bildschirm, Admin-PIN nötig. Zeigt freie Preise derselben Kategorie (optional alle). Der alte Preis wird als „fehlend / zu prüfen" markiert und im Audit-Log festgehalten. Taucht er wieder auf: Preise → „1× wiedergefunden".
+- **Preis-Tag:** Etikett-Kürzel je Preis (z. B. `H-07`), wird am Stand neben der Sortier-Zone (Lagerplatz) groß angezeigt.
+
+Datenbank-Änderungen laufen als Migration beim Start (`PRAGMA user_version`); vorher legt die App automatisch eine Sicherung `pre-migration-v…db` im Datenordner an.
 
 Tastatur am Stand: Buchstabe auf dem Farbfeld = Farbe, Ziffern, Enter. Ein Barcode-Scanner, der z. B. `R123⏎` sendet, funktioniert damit direkt.
 

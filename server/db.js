@@ -37,6 +37,7 @@ const seed = db.transaction(() => {
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);
 });
 seed();
+require('./migrations').migrate(db, config.dataDir);
 
 const getSetting = (key, fallback = null) =>
   db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback;
@@ -45,9 +46,9 @@ const setSetting = (key, value) =>
   db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(key, String(value));
 
-const log = (type, { role = null, ticketId = null, prizeId = null, details = null } = {}) =>
-  db.prepare('INSERT INTO event_log (type, role, ticket_id, prize_id, details) VALUES (?,?,?,?,?)')
-    .run(type, role, ticketId, prizeId, details ? JSON.stringify(details) : null);
+const log = (type, { role = null, ticketId = null, prizeId = null, details = null, station = null } = {}) =>
+  db.prepare('INSERT INTO event_log (type, role, ticket_id, prize_id, details, station) VALUES (?,?,?,?,?,?)')
+    .run(type, role, ticketId, prizeId, details ? JSON.stringify(details) : null, station);
 
 const now = () => new Date().toISOString();
 

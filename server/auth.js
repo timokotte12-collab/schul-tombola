@@ -129,9 +129,20 @@ function login(req, res) {
   res.json({ role });
 }
 
+// Vier-Augen-Check / Notfall-Tausch am Stand: Admin-PIN prüfen (mit Sperre bei Fehlversuchen)
+function checkAdminPin(req, pin) {
+  const wait = loginBlockedFor(req.ip);
+  if (wait) { const e = new Error(`Zu viele Fehlversuche. Bitte ${wait} s warten.`); e.status = 429; throw e; }
+  if (!verifyPin(String(pin || ''), getSetting('admin_pin_hash'))) {
+    registerFail(req.ip);
+    const e = new Error('Falsche Admin-PIN'); e.status = 403; throw e; // 403, nicht 401: Stand bleibt angemeldet
+  }
+  attempts.delete(req.ip);
+}
+
 function logout(req, res) {
   res.setHeader('Set-Cookie', `${COOKIE}=; ${cookieOptions(req)}; Max-Age=0`);
   res.json({ ok: true });
 }
 
-module.exports = { ensurePins, setPin, isValidPin, attachRole, requireApi, requirePage, sameOrigin, login, logout };
+module.exports = { ensurePins, setPin, isValidPin, attachRole, requireApi, requirePage, sameOrigin, login, logout, checkAdminPin };

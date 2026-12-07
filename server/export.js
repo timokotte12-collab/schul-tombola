@@ -6,6 +6,8 @@ const T = require('./tombola');
 const TZ = process.env.TZ || 'Europe/Berlin';
 const STATUS = { open: 'Offen', won: 'Gewonnen (nicht abgeholt)', issued: 'Ausgegeben', blank: 'Niete' };
 const dt = (iso) => (iso ? new Date(iso).toLocaleString('de-DE', { timeZone: TZ }) : '');
+const tm = (iso) => (iso ? new Date(iso).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : '');
+const kasse = (n) => (n ? `Kasse ${n}` : '–');
 
 const cell = (v) => {
   let s = v == null ? '' : String(v);
@@ -16,45 +18,69 @@ const toCsv = (header, rows) => '﻿' + [header, ...rows].map((r) => r.map(cell)
 
 function ticketsCsv() {
   const rows = db.prepare(`
-    SELECT c.name color, t.number, t.status, p.title, k.name category, p.sponsor_name, p.location, t.assign_mode, t.redeemed_at, t.issued_at
+    SELECT c.name color, t.number, t.status, p.title, p.tag, k.name category, p.sponsor_name, p.location, t.assign_mode,
+      t.redeemed_at, t.redeemed_station, t.issued_at, t.issued_station, t.approved_by
     FROM tickets t JOIN colors c ON c.id = t.color_id LEFT JOIN prizes p ON p.id = t.prize_id LEFT JOIN categories k ON k.id = p.category_id
     ORDER BY c.sort_order, t.number`).all();
   return toCsv(
-    ['Farbe', 'Nummer', 'Status', 'Preis', 'Kategorie', 'Sponsor', 'Lagerplatz', 'Zuweisung', 'Eingelöst', 'Ausgegeben'],
-    rows.map((r) => [r.color, r.number, STATUS[r.status], r.title, r.category, r.sponsor_name, r.location,
-      r.assign_mode === 'fixed' ? 'fest' : r.assign_mode === 'random' ? 'zufällig' : '', dt(r.redeemed_at), dt(r.issued_at)]),
+    ['Farbe', 'Nummer', 'Status', 'Preis', 'Preis-Tag', 'Kategorie', 'Sponsor', 'Sortier-Zone', 'Zuweisung', 'Eingelöst', 'Kasse (Einlösung)', 'Ausgegeben', 'Kasse (Ausgabe)', 'Freigabe'],
+    rows.map((r) => [r.color, r.number, STATUS[r.status], r.title, r.tag, r.category, r.sponsor_name, r.location,
+      r.assign_mode === 'fixed' ? 'fest' : r.assign_mode === 'random' ? 'zufällig' : '',
+      dt(r.redeemed_at), r.redeemed_station, dt(r.issued_at), r.issued_station, r.approved_by]),
   );
 }
 
 function prizesCsv() {
   return toCsv(
-    ['Preis', 'Kategorie', 'Beschreibung', 'Sponsor', 'Lagerplatz', 'Anzahl', 'Zugewiesen', 'Gewonnen', 'Ausgegeben', 'Noch im Topf'],
-    T.listPrizes().map((p) => [p.title, p.category_name, p.description, p.sponsor_name, p.location, p.quantity, p.assigned, p.won, p.issued, p.quantity - p.won]),
+    ['Preis', 'Preis-Tag', 'Kategorie', 'Beschreibung', 'Sponsor', 'Sortier-Zone', 'Anzahl', 'Zugewiesen', 'Gewonnen', 'Ausgegeben', 'Fehlend', 'Noch im Topf'],
+    T.listPrizes().map((p) => [p.title, p.tag, p.category_name, p.description, p.sponsor_name, p.location, p.quantity,
+      p.assigned, p.won, p.issued, p.missing_count, Math.max(0, p.quantity - p.missing_count - p.won)]),
   );
 }
 
 function logCsv() {
-  const rows = db.prepare(`SELECT l.ts, l.type, l.role, c.name color, t.number, p.title, l.details FROM event_log l
+  const rows = db.prepare(`SELECT l.ts, l.type, l.role, l.station, c.name color, t.number, p.title, l.details FROM event_log l
     LEFT JOIN tickets t ON t.id = l.ticket_id LEFT JOIN colors c ON c.id = t.color_id LEFT JOIN prizes p ON p.id = l.prize_id ORDER BY l.id`).all();
-  return toCsv(['Zeit', 'Ereignis', 'Rolle', 'Farbe', 'Nummer', 'Preis', 'Details'],
-    rows.map((r) => [dt(r.ts), r.type, r.role, r.color, r.number, r.title, r.details]));
+  return toCsv(['Zeit', 'Ereignis', 'Rolle', 'Kasse', 'Farbe', 'Nummer', 'Preis', 'Details'],
+    rows.map((r) => [dt(r.ts), r.type, r.role, r.station, r.color, r.number, r.title, r.details]));
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
+const dot = (hex) => `<i style="background:${esc(hex)}"></i>`;
 
 function reportHtml() {
   const s = T.stats();
   const prizes = T.listPrizes();
   const pending = T.pendingPickups();
+  const audit = T.auditLog().reverse();
   const name = getSetting('event_name', 'Tombola');
   const sponsors = [...new Set(prizes.map((p) => p.sponsor_name).filter(Boolean))];
+
+  const issued = db.prepare(`
+    SELECT t.number, t.issued_at, t.issued_station, t.approved_by, c.name color_name, c.hex color_hex,
+      p.title, p.tag, p.sponsor_name, k.name category
+    FROM tickets t JOIN colors c ON c.id = t.color_id JOIN prizes p ON p.id = t.prize_id JOIN categories k ON k.id = p.category_id
+    WHERE t.status = 'issued' ORDER BY k.rank, t.issued_at`).all();
+
+  // Kasse 1–5 immer zeigen (auch ohne Einlösungen), plus "ohne Kasse" falls vorhanden
+  const byStation = new Map(s.stations.map((r) => [r.station, r]));
+  const stationRows = [1, 2, 3, 4, 5].map((n) => byStation.get(n) || { station: n, redeemed: 0, wins: 0, blanks: 0, issued: 0 });
+  if (byStation.has(null)) stationRows.push(byStation.get(null));
+
+  const stock = prizes.map((p) => ({ ...p, left: Math.max(0, p.quantity - p.missing_count - p.won) }))
+    .filter((p) => p.left > 0 || p.missing_count > 0)
+    .sort((a, b) => String(a.location).localeCompare(String(b.location), 'de') || a.category_rank - b.category_rank);
+  const missing = prizes.filter((p) => p.missing_count > 0);
+
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Abschlussbericht – ${esc(name)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/css/report.css"></head><body>
 <header><div><p class="kicker">Abschlussbericht</p><h1>${esc(name)}</h1></div>
 <p class="meta">Erstellt am ${esc(dt(new Date().toISOString()))}<br><button id="printBtn" class="noprint">Drucken / Als PDF speichern</button></p></header>
 <script src="/js/report.js"></script>
+
+<h2>1. Gesamtstatistik</h2>
 <section class="kpis">
   <div><b>${s.tickets.total}</b><span>Lose angelegt</span></div>
   <div><b>${s.tickets.redeemed}</b><span>Lose eingelöst</span></div>
@@ -63,20 +89,37 @@ function reportHtml() {
   <div><b>${s.tickets.issued}</b><span>Preise ausgegeben</span></div>
   <div><b>${s.tickets.won}</b><span>noch nicht abgeholt</span></div>
 </section>
-<h2>Lose nach Farbe</h2>
+<h3>Aufschlüsselung nach Kasse</h3>
+<table><thead><tr><th>Kasse</th><th>Eingelöst</th><th>Gewinne</th><th>Nieten</th><th>Preise ausgegeben</th></tr></thead><tbody>
+${stationRows.map((r) => `<tr><td>${r.station ? `Kasse ${r.station}` : 'ohne Kasse'}</td><td>${r.redeemed}</td><td>${r.wins}</td><td>${r.blanks}</td><td>${r.issued}</td></tr>`).join('')}
+</tbody></table>
+<h3>Lose nach Farbe</h3>
 <table><thead><tr><th>Farbe</th><th>Angelegt</th><th>Offen</th><th>Gewinn</th><th>Ausgegeben</th><th>Niete</th></tr></thead><tbody>
-${s.colors.map((c) => `<tr><td><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</td><td>${c.total}</td><td>${c.open}</td><td>${c.won}</td><td>${c.issued}</td><td>${c.blank}</td></tr>`).join('')}
+${s.colors.map((c) => `<tr><td>${dot(c.hex)}${esc(c.name)}</td><td>${c.total}</td><td>${c.open}</td><td>${c.won}</td><td>${c.issued}</td><td>${c.blank}</td></tr>`).join('')}
 </tbody></table>
-<h2>Preise nach Kategorie</h2>
-<table><thead><tr><th>Kategorie</th><th>Exemplare</th><th>Gewonnen</th><th>Ausgegeben</th><th>Übrig</th></tr></thead><tbody>
-${s.categories.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.units}</td><td>${c.won}</td><td>${c.issued}</td><td>${c.remaining}</td></tr>`).join('')}
+<h3>Preise nach Kategorie</h3>
+<table><thead><tr><th>Kategorie</th><th>Exemplare</th><th>Gewonnen</th><th>Ausgegeben</th><th>Fehlend</th><th>Übrig</th></tr></thead><tbody>
+${s.categories.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.units}</td><td>${c.won}</td><td>${c.issued}</td><td>${c.missing}</td><td>${c.remaining}</td></tr>`).join('')}
 </tbody></table>
-<h2>Alle Preise</h2>
-<table><thead><tr><th>Preis</th><th>Kategorie</th><th>Sponsor</th><th>Anzahl</th><th>Gewonnen</th><th>Ausgegeben</th><th>Übrig</th></tr></thead><tbody>
-${prizes.map((p) => `<tr><td>${esc(p.title)}</td><td>${esc(p.category_name)}</td><td>${esc(p.sponsor_name)}</td><td>${p.quantity}</td><td>${p.won}</td><td>${p.issued}</td><td>${p.quantity - p.won}</td></tr>`).join('')}
-</tbody></table>
-${pending.length ? `<h2>Gewonnen, aber nicht abgeholt</h2><table><thead><tr><th>Los</th><th>Preis</th><th>Eingelöst</th></tr></thead><tbody>
-${pending.map((t) => `<tr><td><i style="background:${esc(t.color_hex)}"></i>${esc(t.color_name)} ${t.number}</td><td>${esc(t.prize_title)}</td><td>${esc(dt(t.redeemed_at))}</td></tr>`).join('')}</tbody></table>` : ''}
+
+<h2>2. Ausgegebene Preise (${issued.length})</h2>
+${issued.length ? `<table><thead><tr><th>Preis-Tag</th><th>Preis</th><th>Kategorie</th><th>Sponsor</th><th>Los</th><th>Uhrzeit</th><th>Kasse</th></tr></thead><tbody>
+${issued.map((r) => `<tr><td><b>${esc(r.tag || '–')}</b></td><td>${esc(r.title)}${r.approved_by ? '<br><small>✓ freigegeben</small>' : ''}</td><td>${esc(r.category)}</td><td>${esc(r.sponsor_name)}</td><td>${dot(r.color_hex)}${esc(r.color_name)} ${r.number}</td><td>${esc(tm(r.issued_at))}</td><td>${esc(kasse(r.issued_station))}</td></tr>`).join('')}
+</tbody></table>` : '<p class="empty">Noch keine Preise ausgegeben.</p>'}
+${pending.length ? `<h3>Gewonnen, aber nicht abgeholt (${pending.length})</h3><table><thead><tr><th>Los</th><th>Preis-Tag</th><th>Preis</th><th>Sortier-Zone</th><th>Eingelöst</th></tr></thead><tbody>
+${pending.map((t) => `<tr><td>${dot(t.color_hex)}${esc(t.color_name)} ${t.number}</td><td>${esc(t.prize_tag || '–')}</td><td>${esc(t.prize_title)}</td><td>${esc(t.prize_location)}</td><td>${esc(dt(t.redeemed_at))} · ${esc(kasse(t.redeemed_station))}</td></tr>`).join('')}</tbody></table>` : ''}
+
+<h2>3. Restbestand nach Sortier-Zone</h2>
+${stock.length ? `<table><thead><tr><th>Sortier-Zone</th><th>Preis-Tag</th><th>Preis</th><th>Kategorie</th><th>Sponsor</th><th>Übrig</th><th>Fehlend</th></tr></thead><tbody>
+${stock.map((p) => `<tr><td>${esc(p.location || '–')}</td><td>${esc(p.tag || '–')}</td><td>${esc(p.title)}</td><td>${esc(p.category_name)}</td><td>${esc(p.sponsor_name)}</td><td>${p.left}</td><td>${p.missing_count || ''}</td></tr>`).join('')}
+</tbody></table>` : '<p class="empty">Alle Preise sind vergeben.</p>'}
+
+<h2>4. Protokoll: Preis-Tausche &amp; Fehlbestände</h2>
+${missing.length ? `<h3>Als fehlend / zu prüfen markiert</h3><table><thead><tr><th>Preis-Tag</th><th>Preis</th><th>Sortier-Zone</th><th>Fehlend</th></tr></thead><tbody>
+${missing.map((p) => `<tr><td>${esc(p.tag || '–')}</td><td>${esc(p.title)}</td><td>${esc(p.location)}</td><td>${p.missing_count}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Keine fehlenden Preise.</p>'}
+${audit.length ? `<h3>Audit-Log</h3><table><thead><tr><th>Zeit</th><th>Aktion</th><th>Kasse</th><th>Los</th><th>Alter Preis</th><th>Neuer Preis</th><th>Durch</th></tr></thead><tbody>
+${audit.map((a) => `<tr><td>${esc(dt(a.ts))}</td><td>${a.action === 'swap' ? 'Preis-Tausch' : a.action === 'missing_found' ? 'Wiedergefunden' : esc(a.action)}</td><td>${esc(kasse(a.station))}</td><td>${esc(a.ticket_label || '')}</td><td>${esc(a.old_title)}</td><td>${esc(a.new_title || '')}</td><td>${esc(a.actor)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Keine Preis-Tausche.</p>'}
+
 ${sponsors.length ? `<h2>Herzlichen Dank an unsere Sponsoren</h2><p class="sponsors">${sponsors.map(esc).join(' · ')}</p>` : ''}
 </body></html>`;
 }
