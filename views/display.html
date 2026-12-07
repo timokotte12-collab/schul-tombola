@@ -25,20 +25,28 @@
       <p class="d-kicker"><span class="live" id="live">Live</span></p>
       <h1 id="eventName">Tombola</h1>
     </div>
-    <dl class="d-stats">
-      <div><dt>Lose eingelöst</dt><dd class="mono" id="sRedeemed">0</dd></div>
-      <div><dt>Gewinne</dt><dd class="mono" id="sWins">0</dd></div>
-    </dl>
+    <div class="d-progress" aria-label="Lose eingelöst">
+      <div class="d-progress__nums"><span>Lose eingelöst</span><b class="mono" id="sRedeemed">0</b></div>
+      <div class="d-progress__bar"><i id="sBar"></i></div>
+      <div class="d-progress__nums"><span>Gewinne</span><b class="mono" id="sWins">0</b></div>
+    </div>
   </header>
 
   <div class="rush" id="rush" hidden aria-live="polite"><div class="rush__track" id="rushText"></div></div>
 
   <main class="d-main">
-    <p class="d-tension" id="tension" aria-live="polite"></p>
-    <h2 class="d-title">Noch im Topf<span id="potCount"></span></h2>
-    <div class="d-viewport" id="viewport">
-      <div class="d-grid" id="prizes"></div>
-    </div>
+    <section class="spot" id="spot" aria-live="polite"></section>
+    <aside class="d-side">
+      <div class="counter" id="tension" aria-live="polite"></div>
+      <section class="recent">
+        <h2>Zuletzt gewonnen</h2>
+        <ol id="recent"></ol>
+      </section>
+    </aside>
+    <section class="strip">
+      <h2 class="d-title">Alle Hauptpreise<span id="potCount"></span></h2>
+      <div class="d-viewport" id="viewport"><div class="d-grid" id="prizes"></div></div>
+    </section>
   </main>
 
   <footer class="d-foot">

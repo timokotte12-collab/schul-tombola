@@ -5,45 +5,96 @@ const queue = [];
 let showing = false;
 let lastState = null;
 
+const GIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+const SPOT_MS = 9000;
+let spotIdx = 0;
+let spotTimer = null;
+
+// Bild oder gestalteter Platzhalter (Geschenk-Symbol statt Buchstabe)
+const visual = (p, cls) => p.image
+  ? `<img class="${cls}" src="/uploads/${esc(p.image)}" alt="">`
+  : `<div class="${cls} ph">${GIFT}</div>`;
+const sponsorHtml = (p, cls) => (p.sponsor_name
+  ? `<p class="${cls}">${p.sponsor_logo ? `<img src="/uploads/${esc(p.sponsor_logo)}" alt="">` : ''}<span>gesponsert von <b>${esc(p.sponsor_name)}</b></span></p>` : '');
+
 function renderState(s) {
   lastState = s;
   $('#eventName').textContent = s.eventName;
   document.title = `${s.eventName} · Live`;
   $('#sRedeemed').textContent = `${s.totals.redeemed}/${s.totals.total}`;
   $('#sWins').textContent = s.totals.wins;
+  $('#sBar').style.width = `${s.totals.total ? (s.totals.redeemed / s.totals.total) * 100 : 0}%`;
   renderTension(s.counts || []);
   if (s.rush) renderRush(s.rush);
+  renderRecent(s.lastWins || []);
 
   const available = s.prizes.filter((p) => p.remaining > 0);
   $('#potCount').textContent = available.reduce((n, p) => n + p.remaining, 0) || '';
-  // Verfügbare zuerst, gewonnene ausgegraut am Ende
   const sorted = [...available, ...s.prizes.filter((p) => p.remaining <= 0)];
   $('#prizes').innerHTML = sorted.length ? sorted.map((p, i) => `
     <article class="pcard ${p.remaining <= 0 ? 'is-gone' : ''}" data-id="${p.id}" style="--i:${i}">
-      <div class="pcard__img">${p.image ? `<img src="/uploads/${esc(p.image)}" alt="">` : `<div class="ph">${esc(p.title.slice(0, 1))}</div>`}</div>
+      ${visual(p, 'pcard__img')}
       <div class="pcard__body">
-        <span class="pcard__cat">${esc(p.category)}</span>
         <h3 class="pcard__title">${esc(p.title)}</h3>
-        ${p.sponsor_name ? `<span class="pcard__sponsor">${p.sponsor_logo ? `<img src="/uploads/${esc(p.sponsor_logo)}" alt="">` : ''}von ${esc(p.sponsor_name)}</span>` : ''}
+        ${p.sponsor_name ? `<span class="pcard__sponsor">${p.sponsor_logo ? `<img src="/uploads/${esc(p.sponsor_logo)}" alt="">` : ''}${esc(p.sponsor_name)}</span>` : ''}
       </div>
-      ${p.quantity > 1 && p.remaining > 0 ? `<span class="pcard__left">${p.remaining}× übrig</span>` : ''}
+      ${p.quantity > 1 && p.remaining > 0 ? `<span class="pcard__left">${p.remaining}×</span>` : ''}
     </article>`).join('')
     : '<p class="d-empty">Die Hauptpreise werden gleich vorgestellt …</p>';
   requestAnimationFrame(autoScroll);
+  renderSpot(true);
   renderTicker(s);
 }
 
-// Spannungs-Zähler: "Noch X Hauptpreise & Y Mittelpreise im Lostopf!"
+// Großer Hauptpreis im Rampenlicht – wechselt automatisch
+function renderSpot(keep = false) {
+  const el = $('#spot');
+  const list = (lastState?.prizes || []).filter((p) => p.remaining > 0);
+  if (!list.length) {
+    el.innerHTML = lastState?.prizes?.length
+      ? '<div class="spot__done"><b>Alle Hauptpreise sind vergeben!</b><span>Herzlichen Glückwunsch an alle Gewinner – und danke an unsere Sponsoren.</span></div>'
+      : '<div class="spot__done"><b>Gleich geht\'s los!</b><span>Die Hauptpreise werden gleich vorgestellt.</span></div>';
+    el.dataset.id = '';
+    return;
+  }
+  spotIdx = ((keep ? spotIdx : spotIdx + 1) % list.length + list.length) % list.length;
+  const p = list[spotIdx];
+  if (keep && el.dataset.id === String(p.id) && el.dataset.left === String(p.remaining)) return;
+  el.dataset.id = p.id; el.dataset.left = p.remaining;
+  el.innerHTML = `
+    <div class="spot__visual">${visual(p, 'spot__img')}</div>
+    <div class="spot__text">
+      <p class="spot__kicker">Hauptpreis · noch im Lostopf</p>
+      <h2 class="spot__title">${esc(p.title)}</h2>
+      ${p.description ? `<p class="spot__desc">${esc(p.description)}</p>` : ''}
+      ${sponsorHtml(p, 'spot__sponsor')}
+      ${p.remaining > 1 ? `<p class="spot__left mono">${p.remaining}× zu gewinnen</p>` : ''}
+    </div>
+    <div class="spot__dots" aria-hidden="true">${list.map((_, i) => `<i class="${i === spotIdx ? 'on' : ''}"></i>`).join('')}</div>`;
+}
+
+// Zähler-Tafeln: "Noch X Hauptpreise & Y Mittelpreise im Lostopf!"
 function renderTension(counts) {
   const el = $('#tension');
-  const parts = counts.filter((c) => c.name).map((c) => `<b class="mono" data-n="${c.remaining}">${c.remaining}</b> ${esc(plural(c.name, c.remaining))}`);
-  const html = parts.length ? `Noch ${parts.join(' &amp; ')} im Lostopf!` : '';
-  if (el.dataset.html === html) return;
-  const bump = el.dataset.html !== undefined;
-  el.dataset.html = html; el.innerHTML = html;
-  if (bump) { el.classList.remove('is-bump'); void el.offsetWidth; el.classList.add('is-bump'); }
+  const items = counts.filter((c) => c.name);
+  const key = JSON.stringify(items);
+  if (el.dataset.key === key) return;
+  const prev = el.dataset.key ? JSON.parse(el.dataset.key) : null;
+  el.dataset.key = key;
+  el.setAttribute('aria-label', `Noch ${items.map((c) => `${c.remaining} ${plural(c.name, c.remaining)}`).join(' und ')} im Lostopf`);
+  el.innerHTML = `<p class="counter__head">Noch im Lostopf</p>` + items.map((c, i) => `
+    <div class="counter__tile ${i === 0 ? 'is-main' : ''} ${prev && prev[i]?.remaining !== c.remaining ? 'is-bump' : ''}">
+      <b class="mono">${c.remaining}</b><span>${esc(plural(c.name, c.remaining))}</span>
+    </div>`).join('');
 }
 const plural = (name, n) => (n === 1 ? name : /preis$/i.test(name) ? `${name}e` : name);
+
+function renderRecent(wins) {
+  $('#recent').innerHTML = wins.length ? wins.slice(0, 4).map((w) => `
+    <li><span class="recent__tk" style="--c:${esc(w.ticket.hex)}"><small>${esc(w.ticket.color)}</small><b class="mono">${w.ticket.number}</b></span>
+      <span class="recent__prize">${esc(w.prize.title)}</span></li>`).join('')
+    : '<li class="recent__empty">Noch kein Hauptgewinn –<br>wer ist zuerst dran?</li>';
+}
 
 // Endspurt-Banner (per SSE ein-/ausgeschaltet)
 function renderRush(r) {
@@ -57,13 +108,13 @@ function renderRush(r) {
   if (t.dataset.html !== html) { t.dataset.html = html; t.innerHTML = html + '<span class="sep">✦</span>' + html; }
 }
 
-// Bei zu vielen Preisen langsam hoch/runter scrollen
+// Bei zu vielen Hauptpreisen die Leiste langsam hin und her fahren
 function autoScroll() {
   const grid = $('#prizes'); const vp = $('#viewport');
-  const dist = grid.scrollHeight - vp.clientHeight;
+  const dist = grid.scrollWidth - vp.clientWidth;
   grid.classList.toggle('is-scrolling', dist > 10);
   grid.style.setProperty('--dist', `${-Math.max(0, dist)}px`);
-  grid.style.setProperty('--dur', `${Math.max(20, dist / 18)}s`);
+  grid.style.setProperty('--dur', `${Math.max(20, dist / 25)}s`);
 }
 
 function renderTicker(s) {
@@ -133,6 +184,7 @@ setTimeout(() => $('#start')?.remove(), 30000);
 addEventListener('resize', () => requestAnimationFrame(autoScroll));
 
 keepAwake();
+spotTimer = setInterval(() => { if (!showing) renderSpot(false); }, SPOT_MS);
 sound.unlockOnTouch();
 fetch('/api/display').then((r) => r.json()).then(renderState);
 live('public', {
