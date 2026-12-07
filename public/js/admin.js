@@ -651,7 +651,7 @@ async function loadPackCard() {
   };
   $('#packForm').onsubmit = async (e) => {
     e.preventDefault();
-    const packages = $('.pack-row', e.target).map((r) => ({ count: Number($('[name=count]', r).value), price_cents: Math.round(parseFloat($('[name=price]', r).value.replace(',', '.')) * 100) }));
+    const packages = $$('.pack-row', e.target).map((r) => ({ count: Number($('[name=count]', r).value), price_cents: Math.round(parseFloat($('[name=price]', r).value.replace(',', '.')) * 100) }));
     if (await run(() => api('/api/admin/sales/packages', { method: 'PUT', body: { packages } }), 'Pakete gespeichert')) loadPackCard();
   };
 }
