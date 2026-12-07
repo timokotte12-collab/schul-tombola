@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tombola">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#120F0B">
+  <title>Tombola · Live</title>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/display.css">
+</head>
+<body class="display">
+  <header class="d-head">
+    <div>
+      <p class="d-kicker"><span class="live" id="live">Live</span></p>
+      <h1 id="eventName">Tombola</h1>
+    </div>
+    <dl class="d-stats">
+      <div><dt>Lose eingelöst</dt><dd class="mono" id="sRedeemed">0</dd></div>
+      <div><dt>Gewinne</dt><dd class="mono" id="sWins">0</dd></div>
+    </dl>
+  </header>
+
+  <main class="d-main">
+    <h2 class="d-title">Noch im Topf<span id="potCount"></span></h2>
+    <div class="d-viewport" id="viewport">
+      <div class="d-grid" id="prizes"></div>
+    </div>
+  </main>
+
+  <footer class="d-foot">
+    <div class="ticker" id="ticker"><div class="ticker__track" id="tickerTrack"></div></div>
+  </footer>
+
+  <div class="win" id="win" hidden aria-live="assertive"></div>
+  <button class="d-start" id="start">Klicken für Vollbild &amp; Ton</button>
+
+  <script type="module" src="/js/display.js"></script>
+</body>
+</html>

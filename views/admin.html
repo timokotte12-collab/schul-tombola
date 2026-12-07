@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tombola">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#F2EDE3">
+  <title>Admin · Tombola</title>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+  <nav class="nav" aria-label="Admin-Bereiche">
+    <div class="nav__brand">
+      <span class="kicker">Admin</span>
+      <strong id="eventName">Tombola</strong>
+      <span class="live" id="live">Live</span>
+    </div>
+    <div class="nav__tabs" role="tablist">
+      <a href="#dashboard" role="tab" data-tab="dashboard"><span class="nav__no">01</span>Übersicht</a>
+      <a href="#prizes" role="tab" data-tab="prizes"><span class="nav__no">02</span>Preise</a>
+      <a href="#tickets" role="tab" data-tab="tickets"><span class="nav__no">03</span>Farben &amp; Lose</a>
+      <a href="#assign" role="tab" data-tab="assign"><span class="nav__no">04</span>Verteilung</a>
+      <a href="#settings" role="tab" data-tab="settings"><span class="nav__no">05</span>Einstellungen</a>
+    </div>
+    <div class="nav__foot">
+      <a class="btn btn--primary" href="/stand">Zur Ausgabe</a>
+      <a class="btn" href="/display" target="_blank" rel="noopener">Beamer öffnen ↗</a>
+      <button class="btn btn--ghost" id="logoutBtn">Abmelden</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <section class="tab" id="tab-dashboard" hidden></section>
+    <section class="tab" id="tab-prizes" hidden></section>
+    <section class="tab" id="tab-tickets" hidden></section>
+    <section class="tab" id="tab-assign" hidden></section>
+    <section class="tab" id="tab-settings" hidden></section>
+  </main>
+
+  <dialog class="dlg" id="prizeDlg">
+    <form method="dialog" class="dlg__body" id="prizeForm" enctype="multipart/form-data">
+      <header class="dlg__head"><h2 id="prizeDlgTitle">Neuer Preis</h2><button class="btn btn--ghost btn--sm" value="cancel" formnovalidate aria-label="Schließen">✕</button></header>
+      <div class="form-grid">
+        <label class="field span-2"><span>Titel *</span><input class="input" name="title" required maxlength="120" placeholder="z. B. Fahrrad, Kinogutschein …"></label>
+        <label class="field"><span>Kategorie *</span><select class="input" name="category_id" required></select></label>
+        <label class="field"><span>Anzahl Exemplare</span><input class="input" name="quantity" type="number" min="1" max="10000" value="1" required><small>Mehrere gleiche Preise (z. B. 20 Gutscheine)</small></label>
+        <label class="field span-2"><span>Beschreibung</span><textarea class="input" name="description" maxlength="1000" rows="2"></textarea></label>
+        <label class="field span-2"><span>Lagerplatz</span><input class="input" name="location" maxlength="120" placeholder="z. B. Kiste 2, Tisch hinten rechts"><small>Wird beim Gewinn groß am Stand angezeigt.</small></label>
+        <div class="field upload" data-field="image">
+          <span>Preis-Bild</span>
+          <label class="upload__drop"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"><img alt="" hidden><em>Bild wählen</em></label>
+          <label class="check upload__remove" hidden><input type="checkbox" name="remove_image" value="1"> Bild entfernen</label>
+        </div>
+        <div class="field upload" data-field="sponsor_logo">
+          <span>Sponsor-Logo</span>
+          <label class="upload__drop"><input type="file" name="sponsor_logo" accept="image/jpeg,image/png,image/webp,image/gif"><img alt="" hidden><em>Logo wählen</em></label>
+          <label class="check upload__remove" hidden><input type="checkbox" name="remove_sponsor_logo" value="1"> Logo entfernen</label>
+        </div>
+        <label class="field span-2"><span>Sponsor (optional)</span><input class="input" name="sponsor_name" maxlength="120" placeholder="z. B. Bäckerei Schulte"></label>
+      </div>
+      <footer class="dlg__foot">
+        <button class="btn" value="cancel" formnovalidate>Abbrechen</button>
+        <button class="btn btn--primary" value="save" id="prizeSave">Speichern</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="dlg dlg--sm" id="confirmDlg">
+    <form method="dialog" class="dlg__body">
+      <h2 id="confirmTitle">Sicher?</h2>
+      <p id="confirmText" class="muted"></p>
+      <label class="field" id="confirmWordWrap" hidden><span>Zur Bestätigung <b>ZURÜCKSETZEN</b> eintippen</span><input class="input" id="confirmWord" autocomplete="off"></label>
+      <footer class="dlg__foot">
+        <button class="btn" value="cancel">Abbrechen</button>
+        <button class="btn btn--danger" value="ok" id="confirmOk">Ja, ausführen</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

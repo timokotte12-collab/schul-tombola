@@ -1,0 +1,55 @@
+import { $, api } from './common.js';
+
+// Kein <input>: so blendet iOS/iPadOS nie die Systemtastatur ein.
+// Eingabe über das eigene Pad oder eine Hardware-Tastatur (keydown).
+let pin = '';
+const dots = $('#pinDots');
+const err = $('#error');
+const params = new URLSearchParams(location.search);
+const next = params.get('next');
+if (params.get('denied') || params.get('admin')) {
+  document.querySelector('.login__intro h1').innerHTML = 'Admin-PIN<br>eingeben';
+  document.querySelector('.login__intro .muted').textContent = 'Für Preise, Lose, Verteilung und Auswertung. Danach kannst du über „Zur Ausgabe" zurück an den Stand.';
+}
+if (params.get('admin')) {
+  const back = Object.assign(document.createElement('a'), { className: 'btn btn--sm', href: '/stand', textContent: '← Zurück zur Ausgabe' });
+  document.querySelector('.login__display').replaceWith(back);
+}
+
+const render = () => {
+  const n = Math.max(4, pin.length);
+  dots.innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i < pin.length ? 'is-filled' : ''}"></span>`).join('');
+  dots.setAttribute('aria-label', `${pin.length} Ziffern eingegeben`);
+};
+
+const press = (k) => {
+  if (k === 'del') pin = pin.slice(0, -1);
+  else if (/^\d$/.test(k) && pin.length < 12) pin += k;
+  render();
+};
+
+$('#pad').addEventListener('click', (e) => {
+  const k = e.target.closest('button')?.dataset.k;
+  if (k) press(k);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^\d$/.test(e.key)) { press(e.key); e.preventDefault(); }
+  else if (e.key === 'Backspace') { press('del'); e.preventDefault(); }
+  else if (e.key === 'Enter') { e.preventDefault(); submit(); }
+});
+
+async function submit() {
+  if (pin.length < 4) return;
+  try {
+    const { role } = await api('/api/login', { method: 'POST', body: { pin } });
+    location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : role === 'admin' ? '/admin' : '/stand';
+  } catch (ex) {
+    err.textContent = ex.message;
+    pin = ''; render();
+    dots.classList.remove('is-shake'); void dots.offsetWidth; dots.classList.add('is-shake');
+  }
+}
+
+$('#login').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+render();

@@ -1,0 +1,22 @@
+[Unit]
+Description=Schul-Tombola (Node.js)
+After=network.target
+
+[Service]
+Type=simple
+User=tombola
+Group=tombola
+WorkingDirectory=/opt/tombola
+EnvironmentFile=/etc/tombola/tombola.env
+ExecStart=/usr/bin/node /opt/tombola/server/index.js
+Restart=always
+RestartSec=3
+# Härtung
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/tombola
+
+[Install]
+WantedBy=multi-user.target

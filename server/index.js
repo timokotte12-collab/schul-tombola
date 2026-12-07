@@ -1,0 +1,236 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const express = require('express');
+const multer = require('multer');
+
+const config = require('./config');
+const { db, getSetting, setSetting, log } = require('./db');
+const auth = require('./auth');
+const events = require('./events');
+const T = require('./tombola');
+const X = require('./export');
+
+auth.ensurePins();
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', config.trustProxy);
+
+// --- Security-Header ----------------------------------------------------------
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; media-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  });
+  next();
+});
+
+app.use(express.json({ limit: '200kb' }));
+app.use(auth.attachRole);
+app.use(auth.sameOrigin);
+
+// --- Statische Dateien ----------------------------------------------------------
+const pub = path.join(config.root, 'public');
+const views = path.join(config.root, 'views');
+// maxAge 0 + ETag: Browser fragt kurz nach (304), Updates sind sofort sichtbar
+app.use(express.static(pub, { index: false, maxAge: 0 }));
+app.use('/uploads', express.static(config.uploadDir, {
+  maxAge: '7d',
+  setHeaders: (res) => res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'"),
+}));
+
+const page = (file) => (req, res) => res.sendFile(path.join(views, file), { headers: { 'Cache-Control': 'no-cache' } });
+
+// --- Seiten ---------------------------------------------------------------------
+app.get('/', (req, res) => res.redirect(req.role === 'admin' ? '/admin' : '/stand'));
+app.get('/login', page('login.html'));
+app.get('/display', page('display.html'));
+app.get('/stand', auth.requirePage('stand'), page('stand.html'));
+app.get('/admin', auth.requirePage('admin'), page('admin.html'));
+app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
+
+// --- Hilfen -----------------------------------------------------------------------
+const wrap = (fn) => (req, res, next) => { try { const r = fn(req, res); if (r !== undefined) res.json(r); } catch (e) { next(e); } };
+const id = (req) => Number(req.params.id);
+
+const removeUploads = (files) => files.filter(Boolean).forEach((f) => {
+  fs.unlink(path.join(config.uploadDir, path.basename(f)), () => {});
+});
+
+const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: config.uploadDir,
+    filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex') + IMAGE_TYPES[file.mimetype]),
+  }),
+  limits: { fileSize: 8 * 1024 * 1024, files: 2, fields: 20 },
+  fileFilter: (req, file, cb) => cb(IMAGE_TYPES[file.mimetype] ? null : new T.AppError('Nur JPG, PNG, WebP oder GIF erlaubt'), Boolean(IMAGE_TYPES[file.mimetype])),
+}).fields([{ name: 'image', maxCount: 1 }, { name: 'sponsor_logo', maxCount: 1 }]);
+
+const uploaded = (req) => ({
+  image: req.files?.image?.[0]?.filename,
+  sponsor_logo: req.files?.sponsor_logo?.[0]?.filename,
+});
+
+// ============================================================================
+// Öffentliche API
+// ============================================================================
+app.post('/api/login', auth.login);
+app.post('/api/logout', auth.logout);
+app.get('/api/me', (req, res) => res.json({ role: req.role || null }));
+app.get('/api/display', wrap(() => T.displayState()));
+
+app.get('/api/events', (req, res) => {
+  const channel = req.query.channel === 'staff' ? 'staff' : 'public';
+  if (channel === 'staff' && !req.role) return res.status(401).end();
+  events.subscribe(req, res, channel);
+});
+
+// ============================================================================
+// Stand-API (Stand + Admin)
+// ============================================================================
+const stand = express.Router();
+stand.use(auth.requireApi('stand'));
+
+const standSettings = () => ({
+  eventName: getSetting('event_name'),
+  consolationEnabled: getSetting('consolation_enabled') === '1',
+  consolationThreshold: Number(getSetting('consolation_threshold', 5)),
+});
+stand.get('/settings', wrap(standSettings));
+stand.get('/colors', wrap(() => T.listColors()));
+stand.get('/stats', wrap(() => T.stats()));
+stand.get('/pickups', wrap(() => T.pendingPickups()));
+stand.post('/redeem', wrap((req) => T.redeem(req.body, req.role)));
+stand.post('/tickets/:id/issue', wrap((req) => T.issue(id(req), req.role)));
+stand.post('/tickets/:id/undo', wrap((req) => {
+  if (req.role !== 'admin') {
+    const t = T.getTicket(id(req));
+    if (t?.redeemed_at && Date.now() - new Date(t.redeemed_at) > 10 * 60e3) {
+      throw new T.AppError('Rücknahme nach 10 Minuten nur noch im Admin-Bereich möglich', 403);
+    }
+  }
+  return T.undo(id(req), req.role);
+}));
+app.use('/api', stand);
+
+// ============================================================================
+// Admin-API
+// ============================================================================
+const admin = express.Router();
+admin.use(auth.requireApi('admin'));
+
+// Farben
+admin.post('/colors', wrap((req) => ({ id: T.createColor(req.body) })));
+admin.put('/colors/:id', wrap((req) => { T.updateColor(id(req), req.body); T.changed(); return { ok: true }; }));
+admin.delete('/colors/:id', wrap((req) => { T.deleteColor(id(req)); T.changed(); return { ok: true }; }));
+
+// Kategorien
+admin.get('/categories', wrap(() => T.listCategories()));
+admin.post('/categories', wrap((req) => ({ id: T.saveCategory(null, req.body) })));
+admin.put('/categories/:id', wrap((req) => { T.saveCategory(id(req), req.body); return { ok: true }; }));
+admin.delete('/categories/:id', wrap((req) => { T.deleteCategory(id(req)); return { ok: true }; }));
+
+// Preise (multipart wegen Bild-Upload)
+admin.get('/prizes', wrap(() => T.listPrizes()));
+admin.post('/prizes', upload, (req, res, next) => {
+  try { res.json({ id: T.createPrize(req.body, uploaded(req)) }); } catch (e) { removeUploads(Object.values(uploaded(req))); next(e); }
+});
+admin.put('/prizes/:id', upload, (req, res, next) => {
+  try { removeUploads(T.updatePrize(id(req), req.body, uploaded(req))); res.json({ ok: true }); } catch (e) { removeUploads(Object.values(uploaded(req))); next(e); }
+});
+admin.delete('/prizes/:id', wrap((req) => { removeUploads(T.deletePrize(id(req))); return { ok: true }; }));
+
+// Lose
+admin.get('/tickets', wrap((req) => T.searchTickets(req.query)));
+admin.post('/tickets/bulk', wrap((req) => { const r = T.bulkGenerate(req.body); T.changed(); return r; }));
+admin.post('/tickets/delete-range', wrap((req) => { const r = T.deleteTicketRange(req.body); T.changed(); return r; }));
+
+// Zuweisung
+admin.post('/assign', wrap((req) => { T.assignFixed(req.body); return { ok: true }; }));
+admin.post('/tickets/:id/unassign', wrap((req) => { T.unassign(id(req)); return { ok: true }; }));
+admin.post('/random/preview', wrap((req) => { const { _pool, _units, ...p } = T.planRandom(req.body); return p; }));
+admin.post('/random/distribute', wrap((req) => T.distributeRandom(req.body)));
+admin.post('/random/reset', wrap(() => T.resetRandom()));
+
+// Einstellungen
+admin.get('/settings', wrap(() => ({
+  event_name: getSetting('event_name'),
+  consolation_enabled: getSetting('consolation_enabled') === '1',
+  consolation_threshold: Number(getSetting('consolation_threshold', 5)),
+})));
+admin.put('/settings', wrap((req) => {
+  const b = req.body;
+  if (b.event_name !== undefined) {
+    const n = String(b.event_name).trim().slice(0, 80);
+    if (!n) throw new T.AppError('Name der Veranstaltung fehlt');
+    setSetting('event_name', n);
+  }
+  if (b.consolation_enabled !== undefined) setSetting('consolation_enabled', b.consolation_enabled ? '1' : '0');
+  if (b.consolation_threshold !== undefined) {
+    const n = Number(b.consolation_threshold);
+    if (!Number.isInteger(n) || n < 2 || n > 100) throw new T.AppError('Trostpreis-Schwelle: 2 bis 100');
+    setSetting('consolation_threshold', n);
+  }
+  events.send('settings', standSettings(), 'staff');
+  T.changed();
+  return { ok: true };
+}));
+admin.put('/pins/:role', wrap((req) => {
+  auth.setPin(req.params.role, req.body.pin);
+  log('admin_pin_change', { role: 'admin', details: { target: req.params.role } });
+  return { ok: true };
+}));
+
+// Export & Backup
+admin.get('/export/:kind', (req, res, next) => {
+  try {
+    const fn = { tickets: X.ticketsCsv, prizes: X.prizesCsv, log: X.logCsv }[req.params.kind];
+    if (!fn) return res.status(404).end();
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    res.attachment(`tombola-${req.params.kind}-${stamp}.csv`).type('text/csv; charset=utf-8').send(fn());
+  } catch (e) { next(e); }
+});
+admin.get('/backup', async (req, res, next) => {
+  const tmp = path.join(config.dataDir, `backup-${Date.now()}.db`);
+  try {
+    await db.backup(tmp);
+    res.download(tmp, `tombola-backup-${new Date().toISOString().slice(0, 10)}.db`, () => fs.unlink(tmp, () => {}));
+  } catch (e) { fs.unlink(tmp, () => {}); next(e); }
+});
+
+// Zurücksetzen (Bestätigungswort Pflicht)
+admin.post('/reset', wrap((req) => {
+  const { mode, confirm } = req.body;
+  if (confirm !== 'ZURÜCKSETZEN') throw new T.AppError('Bitte Bestätigungswort korrekt eingeben');
+  if (mode === 'redemptions') return T.resetRedemptions();
+  if (mode === 'all') { removeUploads(T.wipeAll()); return { ok: true }; }
+  throw new T.AppError('Unbekannter Modus');
+}));
+
+app.use('/api/admin', admin);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Nicht gefunden' }));
+
+// --- Fehlerbehandlung ----------------------------------------------------------
+app.use((err, req, res, _next) => {
+  if (err instanceof T.AppError) return res.status(err.status).json({ error: err.message });
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Bild ist zu groß (max. 8 MB)' : 'Upload fehlgeschlagen' });
+  }
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültige Anfrage' });
+  console.error(err);
+  res.status(500).json({ error: 'Interner Fehler' });
+});
+
+const server = app.listen(config.port, config.host, () => {
+  console.log(`[tombola] läuft auf http://${config.host}:${config.port}  (Daten: ${config.dataDir})`);
+});
+
+const shutdown = () => { server.close(); db.close(); process.exit(0); };
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

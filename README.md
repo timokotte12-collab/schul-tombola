@@ -1,0 +1,67 @@
+# Schul-Tombola
+
+Tombola-Verwaltung für Schulfeste. Node.js + Express + SQLite (better-sqlite3), Server-Sent Events, Vanilla-JS-Frontend, lokale Schriften (keine CDN-Aufrufe).
+
+| Route | Zweck | Schutz |
+|---|---|---|
+| `/stand` | Ausgabe am Stand: Farbe tippen, Nummer per Numpad/Tastatur, Enter | Stand- oder Admin-PIN |
+| `/admin` | Übersicht/Statistik, Preise & Sponsoren, Farben & Lose, Verteilung, Einstellungen | Admin-PIN |
+| `/display` | Beamer: Hauptpreise im Topf, Live-Gewinn-Animation | öffentlich |
+| `/admin/report` | Abschlussbericht (Drucken → PDF) | Admin-PIN |
+
+Datenmodell: [schema.sql](schema.sql) (Farben, Kategorien, Preise mit Anzahl, Lose mit Status `open/won/issued/blank`, Ereignis-Protokoll, Einstellungen).
+
+## Installation im Debian 12/13 LXC (Proxmox)
+
+1. Container anlegen (Debian 12 oder 13, 1 CPU, 512 MB RAM, 4 GB Disk reichen), Netzwerk mit fester IP empfohlen.
+2. Projekt in den Container kopieren, z. B. vom PC aus:
+   ```bash
+   scp -r schul-tombola root@<CT-IP>:/root/
+   ```
+   (ohne `node_modules` und `data`)
+3. Im Container:
+   ```bash
+   cd /root/schul-tombola
+   bash deploy/install.sh              # App auf Port 3000
+   # oder mit Nginx auf Port 80:
+   WITH_NGINX=1 bash deploy/install.sh
+   ```
+   Das Skript installiert Node.js 22 LTS, legt den Benutzer `tombola` an, kopiert die App nach `/opt/tombola`, Daten nach `/var/lib/tombola`, erzeugt `/etc/tombola/tombola.env` mit zufälligen PINs (werden am Ende angezeigt) und richtet den systemd-Dienst `tombola` ein (startet nach Container-Neustart automatisch).
+4. Aufrufen: `http://<CT-IP>:3000/admin`
+
+**Update:** neue Version nach `/root/schul-tombola` kopieren und `bash deploy/install.sh` erneut ausführen (Daten und PINs bleiben).
+
+**PIN vergessen:** `tombola-cli set-pin admin 123456`
+
+**Logs:** `journalctl -u tombola -f`
+
+## Backup
+
+- Proxmox-Snapshot/Backup des Containers (enthält `/var/lib/tombola/tombola.db` + `uploads/`).
+- Zusätzlich im Admin: Übersicht → „DB-Backup" (konsistente SQLite-Kopie) und CSV-Exporte.
+
+## Ablauf am Veranstaltungstag (Empfehlung)
+
+1. Admin → Farben & Lose: Farben prüfen, Bulk-Generator (z. B. 1–200 für alle Farben).
+2. Preise anlegen (Lagerplatz eintragen!), Hauptpreise ggf. fest zuweisen (Verteilung → Feste Zuweisung).
+3. Verteilung → Zufallsverteilung (Vorschau zeigt Gewinnchance und Nieten).
+4. Testlauf am Stand, danach Einstellungen → „Alle Einlösungen zurücksetzen".
+5. Beamer: `/display` im Browser öffnen, einmal klicken (Vollbild + Ton).
+
+Tastatur am Stand: Buchstabe auf dem Farbfeld = Farbe, Ziffern, Enter. Ein Barcode-Scanner, der z. B. `R123⏎` sendet, funktioniert damit direkt.
+
+## iPad am Stand
+
+- In Safari `http://<CT-IP>:3000/stand` öffnen → Teilen → **Zum Home-Bildschirm**. Dann startet die Tombola als Vollbild-App ohne Safari-Leisten.
+- Die iPad-Tastatur klappt am Stand und beim PIN nie auf: Eingabe läuft über das eigene Ziffernfeld. Eine Hardware-Tastatur (Magic Keyboard) funktioniert trotzdem: Buchstabe = Farbe, Ziffern, Enter.
+- Der Bildschirm bleibt wach, solange Ausgabe oder Beamer geöffnet sind (iPadOS ≥ 16.4).
+- Ton: Der **Stummschalter/Fokus-Modus** des iPads schaltet auch die Tombola-Töne stumm.
+- Der Admin-Knopf oben rechts am Stand fragt die Admin-PIN ab; „Zur Ausgabe" führt zurück.
+- Empfehlung: Einstellungen → Bildschirmzeit/Bedienungshilfen → **Geführter Zugriff**, damit Helfer die App nicht verlassen.
+
+## Lokal entwickeln (Windows)
+
+```powershell
+npm install; $env:ADMIN_PIN='<eigene-PIN>'; $env:STAND_PIN='<eigene-PIN>'; npm run dev
+```
+Daten landen in `./data`.

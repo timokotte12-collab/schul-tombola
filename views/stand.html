@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tombola">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#F2EDE3">
+  <title>Ausgabe · Tombola</title>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/stand.css">
+</head>
+<body class="stand">
+  <header class="bar">
+    <div class="bar__brand">
+      <span class="kicker">Ausgabe</span>
+      <strong id="eventName">Tombola</strong>
+    </div>
+    <div class="bar__stats" id="barStats" aria-live="polite"></div>
+    <div class="bar__tools">
+      <div class="consol" id="consol" hidden>
+        <span class="consol__label">Nieten</span>
+        <span class="consol__dots" id="consolDots" aria-hidden="true"></span>
+        <b class="mono" id="consolCount">0/5</b>
+        <button class="btn btn--sm" id="consolReset" title="Zähler für neuen Kunden zurücksetzen">Neuer Kunde</button>
+      </div>
+      <span class="live" id="live">Live</span>
+      <button class="btn btn--ghost btn--sm icon-btn" id="soundBtn" aria-pressed="true" title="Ton an/aus"></button>
+      <a class="btn btn--sm admin-btn" id="adminLink" href="/admin" title="Zum Admin-Bereich">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+        Admin
+      </a>
+      <button class="btn btn--ghost btn--sm icon-btn" id="logoutBtn" title="Abmelden"></button>
+    </div>
+  </header>
+
+  <main class="desk">
+    <section class="colors" id="colors" role="radiogroup" aria-label="Losfarbe wählen"></section>
+
+    <section class="entry" aria-label="Losnummer eingeben">
+      <div class="ticket stub" id="ticket">
+        <div class="ticket__band" aria-hidden="true"></div>
+        <div class="ticket__body">
+          <span class="ticket__color" id="tColor">Farbe wählen</span>
+          <output class="ticket__num mono" id="tNum" aria-live="polite">—</output>
+        </div>
+        <span class="ticket__hint">Tastatur: Buchstabe = Farbe · Ziffern · Enter</span>
+      </div>
+      <div class="numpad" id="numpad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="clear" class="numpad__fn" aria-label="Eingabe leeren">C</button>
+        <button data-k="0">0</button>
+        <button data-k="del" class="numpad__fn" aria-label="Letzte Ziffer löschen"></button>
+      </div>
+      <button class="btn btn--primary btn--xl entry__go" id="checkBtn" disabled>Los prüfen <kbd>⏎</kbd></button>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Abholung offen <span class="count mono" id="pickCount">0</span></h2>
+        <ul class="list" id="pickups"><li class="empty">Alles abgeholt.</li></ul>
+      </section>
+      <section class="panel">
+        <h2>Zuletzt geprüft</h2>
+        <ol class="list" id="history"><li class="empty">Noch nichts geprüft.</li></ol>
+      </section>
+    </aside>
+  </main>
+
+  <div class="result" id="result" hidden aria-live="assertive"></div>
+
+  <script type="module" src="/js/stand.js"></script>
+</body>
+</html>

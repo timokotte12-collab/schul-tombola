@@ -1,0 +1,26 @@
+.login {
+  min-height: 100dvh; display: grid; gap: 40px; align-content: center; justify-content: center;
+  padding: 32px 20px; grid-template-columns: minmax(0, 380px);
+}
+.login__intro h1 { font-size: clamp(3.4rem, 12vw, 6rem); margin: .2em 0 .3em; }
+.login__intro .muted { max-width: 30ch; }
+.login__display { margin-top: 18px; margin-left: -1em; }
+.login__card { padding: 28px; }
+.pin { display: flex; gap: 12px; justify-content: center; min-height: 26px; margin-bottom: 8px; }
+.pin span { width: 20px; height: 20px; border-radius: 50%; border: var(--bw) solid var(--ink); animation: pop .22s var(--ease-spring); }
+.pin span.is-filled { background: var(--ink); }
+.pin.is-shake { animation: shake .4s; }
+@keyframes pop { from { transform: scale(.4); } }
+@keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.login__error { min-height: 1.5em; text-align: center; color: var(--danger); font-weight: 700; margin-bottom: 10px; }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pad button {
+  height: 72px; font: 800 1.9rem var(--f-mono); background: var(--paper); border: var(--bw) solid var(--ink);
+  border-radius: var(--r); cursor: pointer; box-shadow: 3px 3px 0 var(--ink);
+  transition: transform .1s var(--ease-out), box-shadow .1s; touch-action: manipulation;
+}
+.pad button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.pad .pad__go { background: var(--ink); color: var(--gold); }
+@media (min-width: 860px) {
+  .login { grid-template-columns: 380px 380px; align-items: center; gap: 80px; }
+}

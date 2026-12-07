@@ -1,0 +1,17 @@
+{
+  "name": "Schul-Tombola",
+  "short_name": "Tombola",
+  "description": "Tombola-Ausgabe, Verwaltung und Beamer-Anzeige",
+  "lang": "de",
+  "start_url": "/stand",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F2EDE3",
+  "theme_color": "#F2EDE3",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

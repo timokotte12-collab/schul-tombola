@@ -1,0 +1,583 @@
+import { $, $$, api, esc, toast, live, onColor, fmtTime, fmtDateTime, logout } from './common.js';
+
+const cache = { colors: [], categories: [], prizes: [], stats: null };
+const isTouch = matchMedia('(pointer: coarse)').matches;
+
+// iOS-Tastatur zähmen: Zahlenfelder mit Ziffernblock, keine Autokorrektur/Großschreibung bei Codes & Nummern
+function tuneInputs(root = document) {
+  for (const i of $$('input', root)) {
+    if (i.dataset.tuned) continue;
+    i.dataset.tuned = '1';
+    if (i.type === 'number') { i.setAttribute('inputmode', 'numeric'); i.setAttribute('pattern', '[0-9]*'); }
+    if (i.type === 'number' || i.classList.contains('mono') || i.hasAttribute('data-hex')) {
+      i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); i.setAttribute('spellcheck', 'false'); i.setAttribute('autocomplete', 'off');
+    }
+    if (i.hasAttribute('data-hex')) i.setAttribute('inputmode', 'text');
+  }
+}
+new MutationObserver(() => tuneInputs()).observe(document.body, { childList: true, subtree: true });
+const pct = (x) => `${Math.round(x * 1000) / 10} %`.replace('.', ',');
+const ticketTag = (t) => `<span class="tk"><span class="dot" style="background:${esc(t.color_hex)}"></span>${esc(t.color_name)} ${t.number}</span>`;
+const STATUS = { open: ['Offen', ''], won: ['Gewinn – nicht abgeholt', 'chip--won'], issued: ['Ausgegeben', 'chip--issued'], blank: ['Niete', 'chip--blank'] };
+const statusChip = (s) => `<span class="chip ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
+const colorChecks = (name, checkedAll = true) => cache.colors.map((c) => `
+  <label class="color-check" style="--c:${esc(c.hex)};--on:${onColor(c.hex)}">
+    <input type="checkbox" name="${name}" value="${c.id}" ${checkedAll ? 'checked' : ''}><span>${esc(c.name)}</span>
+  </label>`).join('');
+const checked = (form, name) => $$(`input[name="${name}"]:checked`, form).map((i) => Number(i.value));
+
+// --- Bestätigungsdialog ------------------------------------------------------------
+function confirmDlg(title, text, { word = false, okLabel = 'Ja, ausführen' } = {}) {
+  const dlg = $('#confirmDlg');
+  $('#confirmTitle').textContent = title;
+  $('#confirmText').textContent = text;
+  $('#confirmOk').textContent = okLabel;
+  $('#confirmWordWrap').hidden = !word;
+  $('#confirmWord').value = '';
+  dlg.showModal();
+  return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? (word ? $('#confirmWord').value.trim() : true) : false), { once: true }));
+}
+
+async function run(fn, okMsg) {
+  try { const r = await fn(); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); return r; }
+  catch (e) { toast(e.message, 'error', 5000); return null; }
+}
+
+// ============================================================================
+// 01 Übersicht
+// ============================================================================
+async function renderDashboard() {
+  const s = cache.stats = await api('/api/stats');
+  const t = s.tickets;
+  const remaining = s.categories.reduce((n, c) => n + c.remaining, 0);
+  const maxHour = Math.max(1, ...s.hourly.map((h) => h.n));
+  const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+  const firstHour = s.hourly.length ? Math.max(0, Number(s.hourly[0].hour) - 1) : 8;
+  const visibleHours = hours.slice(Math.min(firstHour, 14), Math.min(24, Math.max(firstHour + 10, Number(s.hourly.at(-1)?.hour ?? 0) + 2)));
+  const hourMap = Object.fromEntries(s.hourly.map((h) => [h.hour, h.n]));
+
+  $('#tab-dashboard').innerHTML = `
+    <header class="page-head">
+      <div><p class="kicker">01 · Live</p><h1>Übersicht</h1></div>
+      <div class="actions">
+        <a class="btn btn--sm" href="/api/admin/export/tickets" download>CSV Lose</a>
+        <a class="btn btn--sm" href="/api/admin/export/prizes" download>CSV Preise</a>
+        <a class="btn btn--sm" href="/api/admin/export/log" download>CSV Protokoll</a>
+        <a class="btn btn--sm btn--gold" href="/admin/report" target="_blank" rel="noopener">PDF-Bericht</a>
+        <a class="btn btn--sm" href="/api/admin/backup" download>DB-Backup</a>
+      </div>
+    </header>
+    ${s.unassignedUnits > 0 ? `<p class="notice" style="margin-bottom:20px">${s.unassignedUnits} Preis-Exemplar(e) sind noch keinem Los zugewiesen. <a href="#assign">Jetzt verteilen →</a></p>` : ''}
+    <div class="kpis">
+      <div class="kpi"><b>${t.total}</b><span>Lose angelegt</span></div>
+      <div class="kpi kpi--ink"><b>${t.redeemed}</b><span>eingelöst (${t.total ? pct(t.redeemed / t.total) : '0 %'})</span></div>
+      <div class="kpi kpi--gold"><b>${t.won + t.issued}</b><span>Gewinne gezogen</span></div>
+      <div class="kpi"><b>${pct(s.blankRate)}</b><span>Nieten-Quote (geplant ${pct(s.plannedBlankRate)})</span></div>
+      <div class="kpi ${t.won ? 'kpi--warn' : ''}"><b>${t.won}</b><span>Abholung offen</span></div>
+      <div class="kpi"><b>${remaining}</b><span>Preise noch im Topf</span></div>
+    </div>
+    <div class="grid grid--2">
+      <section class="card">
+        <h2>Gewinne nach Kategorie</h2><p class="muted">Ausgegeben · gezogen, nicht abgeholt · noch im Topf</p>
+        <div class="bars">${s.categories.map((c) => `
+          <div class="bar-row">
+            <div class="bar-row__head"><span>${esc(c.name)}</span><span class="mono">${c.remaining} von ${c.units} übrig</span></div>
+            <div class="meter"><i class="m-issued" style="width:${c.units ? (c.issued / c.units) * 100 : 0}%"></i><i class="m-won" style="width:${c.units ? ((c.won - c.issued) / c.units) * 100 : 0}%"></i></div>
+          </div>`).join('') || '<p class="muted">Noch keine Preise.</p>'}
+        </div>
+        <p class="legend"><span><i style="background:var(--ink)"></i>ausgegeben</span><span><i style="background:var(--gold)"></i>nicht abgeholt</span><span><i style="background:var(--paper)"></i>im Topf</span></p>
+      </section>
+      <section class="card">
+        <h2>Lose nach Farbe</h2><p class="muted">Ausgegeben · Gewinn offen · Niete · offen</p>
+        <div class="bars">${s.colors.map((c) => `
+          <div class="bar-row">
+            <div class="bar-row__head"><span><span class="dot" style="background:${esc(c.hex)}"></span> ${esc(c.name)}</span><span class="mono">${c.total - c.open}/${c.total}</span></div>
+            <div class="meter">${['issued', 'won', 'blank'].map((k) => `<i class="m-${k}" style="width:${c.total ? (c[k] / c.total) * 100 : 0}%"></i>`).join('')}</div>
+          </div>`).join('') || '<p class="muted">Noch keine Farben.</p>'}
+        </div>
+        <p class="legend"><span><i style="background:var(--ink)"></i>ausgegeben</span><span><i style="background:var(--gold)"></i>Gewinn offen</span><span><i style="background:var(--blank)"></i>Niete</span></p>
+      </section>
+      <section class="card">
+        <h2>Einlösungen pro Stunde</h2><p class="muted">Letzte 24 Stunden</p>
+        <div class="hours">${visibleHours.map((h) => `<div title="${h} Uhr: ${hourMap[h] || 0}"><i style="height:${((hourMap[h] || 0) / maxHour) * 100}%"></i><small>${h}</small></div>`).join('')}</div>
+      </section>
+      <section class="card">
+        <h2>Live-Protokoll</h2><p class="muted">Die letzten 25 Aktionen am Stand</p>
+        <ul class="feed">${s.recent.map((r) => `
+          <li>${r.color_name ? ticketTag(r) : ''}<span>${{ redeem_win: `<b>Gewinn</b> ${esc(r.prize_title || '')}`, redeem_blank: 'Niete', redeem_repeat: '<b>Doppelt vorgezeigt</b>', issue: `ausgegeben: ${esc(r.prize_title || '')}`, undo: 'zurückgenommen' }[r.type]}</span><time>${fmtTime(r.ts)}</time></li>`).join('') || '<li class="muted">Noch keine Aktivität.</li>'}
+        </ul>
+      </section>
+    </div>`;
+}
+
+// ============================================================================
+// 02 Preise
+// ============================================================================
+let prizeFilter = 'all';
+async function renderPrizes() {
+  [cache.prizes, cache.categories] = await Promise.all([api('/api/admin/prizes'), api('/api/admin/categories')]);
+  const list = cache.prizes.filter((p) => prizeFilter === 'all' || p.category_id === prizeFilter);
+  const units = cache.prizes.reduce((n, p) => n + p.quantity, 0);
+  $('#tab-prizes').innerHTML = `
+    <header class="page-head">
+      <div><p class="kicker">02 · ${cache.prizes.length} Preise · ${units} Exemplare</p><h1>Preise &amp; Sponsoren</h1></div>
+      <div class="actions"><button class="btn btn--primary" data-new-prize>+ Neuer Preis</button></div>
+    </header>
+    <div class="filters" role="group" aria-label="Nach Kategorie filtern">
+      <button aria-pressed="${prizeFilter === 'all'}" data-filter="all">Alle</button>
+      ${cache.categories.map((c) => `<button aria-pressed="${prizeFilter === c.id}" data-filter="${c.id}">${esc(c.name)} · ${c.prize_count}</button>`).join('')}
+    </div>
+    <div class="prizes">${list.map(prizeCard).join('') || '<p class="muted">Noch keine Preise in dieser Ansicht. Lege oben rechts den ersten an.</p>'}</div>`;
+}
+
+function prizeCard(p) {
+  return `<article class="prize-card">
+    ${p.image ? `<img class="prize-card__img" src="/uploads/${esc(p.image)}" alt="">` : `<div class="prize-card__img">${esc(p.title.slice(0, 1))}</div>`}
+    <div>
+      <span class="cat ${p.show_on_display ? 'is-main' : ''}">${esc(p.category_name)}</span>
+      <h3>${esc(p.title)}</h3>
+      <dl>
+        <dt>Anzahl</dt><dd class="mono">${p.quantity} · ${p.assigned} zugewiesen · ${p.won} gezogen · ${p.issued} ausgegeben</dd>
+        <dt>Lager</dt><dd>${esc(p.location) || '<span class="muted">–</span>'}</dd>
+        ${p.sponsor_name ? `<dt>Sponsor</dt><dd>${esc(p.sponsor_name)}</dd>` : ''}
+      </dl>
+    </div>
+    <div class="progress meter" title="ausgegeben / gezogen / zugewiesen">
+      <i class="m-issued" style="width:${(p.issued / p.quantity) * 100}%"></i><i class="m-won" style="width:${((p.won - p.issued) / p.quantity) * 100}%"></i><i class="m-blank" style="width:${((p.assigned - p.won) / p.quantity) * 100}%"></i>
+    </div>
+    ${p.tickets.length ? `<div class="tickets">${p.tickets.map((t) => `
+      <span class="tchip ${t.status !== 'open' ? 'is-done' : ''}" data-mode="${t.assign_mode}" title="${t.assign_mode === 'fixed' ? 'fest zugewiesen' : 'zufällig'} · ${STATUS[t.status][0]}">
+        <span class="dot" style="background:${esc(t.color_hex)}"></span>${esc(t.color_name)} ${t.number}
+        ${t.status === 'open' ? `<button data-unassign="${t.id}" aria-label="Zuweisung lösen">×</button>` : ''}
+      </span>`).join('')}</div>` : ''}
+    <div class="acts">
+      <button class="btn btn--sm" data-edit="${p.id}">Bearbeiten</button>
+      ${p.unassigned > 0 ? `<a class="btn btn--sm btn--gold" href="#assign" data-assign="${p.id}">Los zuweisen (${p.unassigned} frei)</a>` : ''}
+      <button class="btn btn--sm btn--ghost" data-delete="${p.id}">Löschen</button>
+    </div>
+  </article>`;
+}
+
+function openPrizeDlg(p = null) {
+  const form = $('#prizeForm');
+  form.reset();
+  form.dataset.id = p?.id || '';
+  $('#prizeDlgTitle').textContent = p ? 'Preis bearbeiten' : 'Neuer Preis';
+  form.category_id.innerHTML = cache.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  if (p) for (const k of ['title', 'category_id', 'quantity', 'description', 'location', 'sponsor_name']) form[k].value = p[k] ?? '';
+  for (const box of $$('.upload', form)) {
+    const field = box.dataset.field; const img = $('img', box);
+    img.hidden = !p?.[field];
+    img.src = p?.[field] ? `/uploads/${p[field]}` : '';
+    $('.upload__remove', box).hidden = !p?.[field];
+  }
+  $('#prizeDlg').showModal();
+  // Auf iPad/Touch nicht automatisch fokussieren – sonst springt sofort die Tastatur auf
+  if (!isTouch) form.title.focus();
+  else document.activeElement?.blur();
+}
+
+$('#prizeForm').addEventListener('change', (e) => {
+  if (e.target.type !== 'file') return;
+  const img = $('img', e.target.closest('.upload'));
+  const f = e.target.files[0];
+  if (f) { img.src = URL.createObjectURL(f); img.hidden = false; }
+});
+
+$('#prizeForm').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'save') return;
+  e.preventDefault();
+  const form = e.target;
+  if (!form.reportValidity()) return;
+  const fd = new FormData(form);
+  for (const k of ['image', 'sponsor_logo']) { const f = fd.get(k); if (!f || !f.size) fd.delete(k); }
+  const id = form.dataset.id;
+  $('#prizeSave').disabled = true;
+  const ok = await run(() => api(id ? `/api/admin/prizes/${id}` : '/api/admin/prizes', { method: id ? 'PUT' : 'POST', form: fd }), id ? 'Preis gespeichert' : 'Preis angelegt');
+  $('#prizeSave').disabled = false;
+  if (ok) { $('#prizeDlg').close(); renderPrizes(); }
+});
+
+$('#tab-prizes').addEventListener('click', async (e) => {
+  const b = e.target.closest('button, a');
+  if (!b) return;
+  if (b.dataset.filter) { prizeFilter = b.dataset.filter === 'all' ? 'all' : Number(b.dataset.filter); return renderPrizes(); }
+  if ('newPrize' in b.dataset) return openPrizeDlg();
+  if (b.dataset.edit) return openPrizeDlg(cache.prizes.find((p) => p.id === Number(b.dataset.edit)));
+  if (b.dataset.assign) { assignPreselect = Number(b.dataset.assign); return; }
+  if (b.dataset.unassign) { if (await run(() => api(`/api/admin/tickets/${b.dataset.unassign}/unassign`, { method: 'POST' }), 'Zuweisung gelöst')) renderPrizes(); return; }
+  if (b.dataset.delete) {
+    const p = cache.prizes.find((x) => x.id === Number(b.dataset.delete));
+    if (await confirmDlg('Preis löschen?', `„${p.title}" wird gelöscht. Zugewiesene, noch offene Lose werden zu Nieten.`, { okLabel: 'Löschen' })) {
+      if (await run(() => api(`/api/admin/prizes/${p.id}`, { method: 'DELETE' }), 'Preis gelöscht')) renderPrizes();
+    }
+  }
+});
+
+// ============================================================================
+// 03 Farben & Lose
+// ============================================================================
+const search = { colorId: '', number: '', status: '', assigned: '', page: 1 };
+
+async function renderTickets() {
+  cache.colors = await api('/api/colors');
+  const total = cache.colors.reduce((n, c) => n + c.total, 0);
+  $('#tab-tickets').innerHTML = `
+    <header class="page-head"><div><p class="kicker">03 · ${cache.colors.length} Farben · ${total} Lose</p><h1>Farben &amp; Lose</h1></div></header>
+    <div class="grid grid--2">
+      <section class="card">
+        <h2>Los-Farben</h2><p class="muted">Name und Farbe frei wählbar. Änderungen werden sofort gespeichert.</p>
+        <div class="color-list">${cache.colors.map((c) => `
+          <div class="color-item" data-color="${c.id}">
+            <input type="color" value="${esc(c.hex.toLowerCase())}" aria-label="Farbcode ${esc(c.name)}">
+            <input class="input" value="${esc(c.name)}" maxlength="30" aria-label="Name">
+            <input class="input mono" value="${esc(c.hex)}" maxlength="7" aria-label="Hex-Code" data-hex>
+            <button class="btn btn--sm btn--ghost" data-del-color="${c.id}" aria-label="Farbe ${esc(c.name)} löschen">Löschen</button>
+            <span class="counts">${c.total} Lose${c.total ? ` (Nr. ${c.min_number}–${c.max_number}) · ${c.open} offen` : ''}</span>
+          </div>`).join('')}
+        </div>
+        <form class="row" id="addColor" style="margin-top:14px">
+          <label class="field"><span>Neue Farbe</span><input class="input" name="name" placeholder="z. B. Orange" required maxlength="30"></label>
+          <input type="color" name="hex" value="#ff8c1a" aria-label="Farbcode" style="width:56px;height:48px;border:2px solid var(--ink);border-radius:10px">
+          <button class="btn">Hinzufügen</button>
+        </form>
+      </section>
+
+      <section class="card card--hard">
+        <h2>Bulk-Generator</h2><p class="muted">Legt für jede gewählte Farbe alle Nummern im Bereich an. Bereits vorhandene werden übersprungen.</p>
+        <form class="stack" id="bulk">
+          <div class="color-checks">${colorChecks('colors')}</div>
+          <div class="row">
+            <label class="field"><span>Von</span><input class="input mono" name="from" type="number" min="0" value="1" required></label>
+            <label class="field"><span>Bis</span><input class="input mono" name="to" type="number" min="0" value="200" required></label>
+          </div>
+          <p class="muted" id="bulkInfo"></p>
+          <button class="btn btn--primary btn--xl">Lose anlegen</button>
+        </form>
+        <details style="margin-top:18px">
+          <summary><b>Lose löschen</b> (nur noch nicht eingelöste)</summary>
+          <form class="row" id="delRange" style="margin-top:12px">
+            <label class="field"><span>Farbe</span><select class="input" name="colorId">${cache.colors.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+            <label class="field"><span>Von</span><input class="input mono" name="from" type="number" min="0" required></label>
+            <label class="field"><span>Bis</span><input class="input mono" name="to" type="number" min="0" required></label>
+            <button class="btn btn--danger">Löschen</button>
+          </form>
+        </details>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:22px">
+      <h2>Lose suchen</h2><p class="muted">Status prüfen, Fehleingaben zurücknehmen, Zuweisungen lösen.</p>
+      <form class="row" id="search">
+        <label class="field"><span>Farbe</span><select class="input" name="colorId"><option value="">Alle</option>${cache.colors.map((c) => `<option value="${c.id}" ${String(c.id) === search.colorId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="field"><span>Nummer</span><input class="input mono" name="number" type="number" min="0" value="${esc(search.number)}"></label>
+        <label class="field"><span>Status</span><select class="input" name="status"><option value="">Alle</option>${Object.entries(STATUS).map(([k, [l]]) => `<option value="${k}" ${search.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Preis</span><select class="input" name="assigned"><option value="">egal</option><option value="1" ${search.assigned === '1' ? 'selected' : ''}>mit Preis</option><option value="0" ${search.assigned === '0' ? 'selected' : ''}>ohne Preis</option></select></label>
+        <button class="btn">Suchen</button>
+      </form>
+      <div id="results" style="margin-top:16px"></div>
+    </section>`;
+  updateBulkInfo();
+  loadResults();
+}
+
+function updateBulkInfo() {
+  const f = $('#bulk'); if (!f) return;
+  const n = Math.max(0, Number(f.to.value) - Number(f.from.value) + 1) * checked(f, 'colors').length;
+  $('#bulkInfo').textContent = `Ergibt bis zu ${n.toLocaleString('de-DE')} Lose.`;
+}
+
+async function loadResults() {
+  const q = new URLSearchParams(Object.entries(search).filter(([, v]) => v !== ''));
+  const r = await api(`/api/admin/tickets?${q}`);
+  const pages = Math.max(1, Math.ceil(r.total / r.perPage));
+  $('#results').innerHTML = r.rows.length ? `
+    <div class="table-wrap"><table>
+      <thead><tr><th>Los</th><th>Status</th><th>Preis</th><th>Eingelöst</th><th>Ausgegeben</th><th></th></tr></thead>
+      <tbody>${r.rows.map((t) => `<tr>
+        <td>${ticketTag(t)}</td><td>${statusChip(t.status)}</td>
+        <td>${t.prize_title ? `${esc(t.prize_title)} <small class="muted">(${t.assign_mode === 'fixed' ? 'fest' : 'zufällig'})</small>` : '<span class="muted">–</span>'}</td>
+        <td class="mono">${fmtDateTime(t.redeemed_at)}</td><td class="mono">${fmtDateTime(t.issued_at)}</td>
+        <td style="text-align:right;white-space:nowrap">
+          ${t.status !== 'open' ? `<button class="btn btn--sm" data-undo="${t.id}">Zurücksetzen</button>` : ''}
+          ${t.prize_id && t.status === 'open' ? `<button class="btn btn--sm btn--ghost" data-unassign="${t.id}">Preis lösen</button>` : ''}
+        </td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="pager"><span class="muted">${r.total.toLocaleString('de-DE')} Treffer · Seite ${r.page}/${pages}</span>
+      <button class="btn btn--sm" data-page="${r.page - 1}" ${r.page <= 1 ? 'disabled' : ''}>←</button>
+      <button class="btn btn--sm" data-page="${r.page + 1}" ${r.page >= pages ? 'disabled' : ''}>→</button></div>`
+    : '<p class="muted">Keine Lose gefunden.</p>';
+}
+
+const debounce = (fn, ms = 400) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const saveColor = debounce(async (item) => {
+  const id = item.dataset.color;
+  const [, name, hex] = $$('input', item);
+  if (await run(() => api(`/api/admin/colors/${id}`, { method: 'PUT', body: { name: name.value, hex: hex.value } }), 'Farbe gespeichert')) {
+    cache.colors = await api('/api/colors');
+  }
+});
+
+$('#tab-tickets').addEventListener('input', (e) => {
+  const item = e.target.closest('.color-item');
+  if (item) {
+    const [picker, , hex] = $$('input', item);
+    if (e.target === picker) hex.value = picker.value.toUpperCase();
+    if (e.target === hex && /^#[0-9a-f]{6}$/i.test(hex.value)) picker.value = hex.value.toLowerCase();
+    if (/^#[0-9a-f]{6}$/i.test(hex.value)) saveColor(item);
+  }
+  if (e.target.closest('#bulk')) updateBulkInfo();
+});
+
+$('#tab-tickets').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'addColor') {
+    if (await run(() => api('/api/admin/colors', { method: 'POST', body: { name: f.name.value, hex: f.hex.value } }), 'Farbe angelegt')) renderTickets();
+  }
+  if (f.id === 'bulk') {
+    const body = { colorIds: checked(f, 'colors'), from: Number(f.from.value), to: Number(f.to.value) };
+    if (await run(() => api('/api/admin/tickets/bulk', { method: 'POST', body }), (r) => `${r.created} Lose angelegt${r.skipped ? `, ${r.skipped} existierten schon` : ''}`)) renderTickets();
+  }
+  if (f.id === 'delRange') {
+    const body = { colorId: Number(f.colorId.value), from: Number(f.from.value), to: Number(f.to.value) };
+    if (await confirmDlg('Lose löschen?', `Offene Lose ${body.from}–${body.to} dieser Farbe werden gelöscht. Eingelöste bleiben erhalten.`, { okLabel: 'Löschen' })) {
+      if (await run(() => api('/api/admin/tickets/delete-range', { method: 'POST', body }), (r) => `${r.deleted} Lose gelöscht`)) renderTickets();
+    }
+  }
+  if (f.id === 'search') {
+    Object.assign(search, { colorId: f.colorId.value, number: f.number.value, status: f.status.value, assigned: f.assigned.value, page: 1 });
+    loadResults();
+  }
+});
+
+$('#tab-tickets').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.page) { search.page = Number(b.dataset.page); return loadResults(); }
+  if (b.dataset.undo && await confirmDlg('Los zurücksetzen?', 'Das Los wird wieder „offen" und kann erneut eingelöst werden.', { okLabel: 'Zurücksetzen' })) {
+    if (await run(() => api(`/api/tickets/${b.dataset.undo}/undo`, { method: 'POST' }), 'Los zurückgesetzt')) loadResults();
+  }
+  if (b.dataset.unassign) { if (await run(() => api(`/api/admin/tickets/${b.dataset.unassign}/unassign`, { method: 'POST' }), 'Zuweisung gelöst')) loadResults(); }
+  if (b.dataset.delColor) {
+    const c = cache.colors.find((x) => x.id === Number(b.dataset.delColor));
+    if (await confirmDlg(`Farbe „${c.name}" löschen?`, `Alle ${c.total} Lose dieser Farbe werden ebenfalls gelöscht.`, { okLabel: 'Löschen' })) {
+      if (await run(() => api(`/api/admin/colors/${c.id}`, { method: 'DELETE' }), 'Farbe gelöscht')) renderTickets();
+    }
+  }
+});
+
+// ============================================================================
+// 04 Verteilung
+// ============================================================================
+let assignPreselect = null;
+async function renderAssign() {
+  [cache.prizes, cache.colors] = await Promise.all([api('/api/admin/prizes'), api('/api/colors')]);
+  const free = cache.prizes.filter((p) => p.unassigned > 0);
+  const freeUnits = free.reduce((n, p) => n + p.unassigned, 0);
+  const randomCount = cache.prizes.reduce((n, p) => n + p.tickets.filter((t) => t.assign_mode === 'random' && t.status === 'open').length, 0);
+  $('#tab-assign').innerHTML = `
+    <header class="page-head"><div><p class="kicker">04 · ${freeUnits} Exemplare noch frei</p><h1>Verteilung</h1></div></header>
+    <div class="grid grid--2">
+      <section class="card">
+        <h2>Feste Zuweisung</h2><p class="muted">Ein bestimmter Preis auf ein bestimmtes Los – z. B. Hauptpreis auf „Grün 77".</p>
+        <form class="stack" id="fixed">
+          <label class="field"><span>Preis</span><select class="input" name="prizeId" required>
+            ${free.map((p) => `<option value="${p.id}" ${p.id === assignPreselect ? 'selected' : ''}>${esc(p.title)} · ${esc(p.category_name)} (${p.unassigned} frei)</option>`).join('') || '<option value="">Alle Preise sind zugewiesen</option>'}
+          </select></label>
+          <div class="row">
+            <label class="field"><span>Farbe</span><select class="input" name="colorId">${cache.colors.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+            <label class="field"><span>Nummer</span><input class="input mono" name="number" type="number" min="0" required></label>
+          </div>
+          <button class="btn btn--primary" ${free.length ? '' : 'disabled'}>Zuweisen</button>
+        </form>
+      </section>
+
+      <section class="card card--hard">
+        <h2>Zufallsverteilung</h2><p class="muted">Verteilt alle freien Preis-Exemplare zufällig auf offene Lose ohne Preis. Bei Knappheit haben höhere Kategorien Vorrang.</p>
+        <form class="stack" id="random">
+          <div class="color-checks">${colorChecks('colors')}</div>
+          <label class="field"><span>Mindestens so viele Nieten übrig lassen</span>
+            <input class="input mono" name="blanks" type="number" min="0" value="0"><small>0 = alle freien Preise verteilen, Rest wird automatisch Niete.</small></label>
+          <div id="plan"></div>
+          <div class="row">
+            <button class="btn btn--primary btn--xl" style="flex:1">Zufällig verteilen</button>
+          </div>
+        </form>
+        <hr style="border:0;border-top:1.5px dashed var(--paper-2);margin:18px 0">
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <span class="muted">${randomCount} zufällige Zuweisungen auf noch offenen Losen</span>
+          <button class="btn btn--sm" id="resetRandom" ${randomCount ? '' : 'disabled'}>Zufallsverteilung aufheben</button>
+        </div>
+      </section>
+    </div>`;
+  assignPreselect = null;
+  updatePlan();
+}
+
+const updatePlan = debounce(async () => {
+  const f = $('#random'); if (!f) return;
+  const colorIds = checked(f, 'colors');
+  if (!colorIds.length) { $('#plan').innerHTML = '<p class="notice">Mindestens eine Farbe wählen.</p>'; return; }
+  try {
+    const p = await api('/api/admin/random/preview', { method: 'POST', body: { colorIds, blanksRemain: Number(f.blanks.value) || 0 } });
+    $('#plan').innerHTML = `
+      <div class="plan">
+        <div><b>${p.pool}</b><span>freie Lose</span></div>
+        <div><b>${p.units}</b><span>freie Preise</span></div>
+        <div class="hl"><b>${p.toAssign}</b><span>werden verteilt</span></div>
+        <div><b>${p.blanksAfter}</b><span>Nieten danach</span></div>
+      </div>
+      ${p.leftoverUnits ? `<p class="notice">${p.leftoverUnits} Preis(e) bleiben unverteilt – zu wenige freie Lose für die gewünschte Nietenzahl.</p>` : ''}
+      ${p.pool && p.toAssign ? `<p class="muted">Gewinnchance für diese Lose: <b>${pct(p.toAssign / p.pool)}</b></p>` : ''}
+      ${!p.units ? '<p class="notice notice--ok">Alle Preise sind verteilt.</p>' : ''}`;
+  } catch (e) { $('#plan').innerHTML = `<p class="notice">${esc(e.message)}</p>`; }
+}, 250);
+
+$('#tab-assign').addEventListener('input', (e) => { if (e.target.closest('#random')) updatePlan(); });
+$('#tab-assign').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'fixed') {
+    const body = { prizeId: Number(f.prizeId.value), colorId: Number(f.colorId.value), number: Number(f.number.value) };
+    if (await run(() => api('/api/admin/assign', { method: 'POST', body }), 'Preis fest zugewiesen')) renderAssign();
+  }
+  if (f.id === 'random') {
+    const body = { colorIds: checked(f, 'colors'), blanksRemain: Number(f.blanks.value) || 0 };
+    if (await confirmDlg('Jetzt zufällig verteilen?', 'Die Zuweisung ist geheim und wird erst beim Einlösen am Stand sichtbar. Sie kann bis dahin wieder aufgehoben werden.', { okLabel: 'Verteilen' })) {
+      if (await run(() => api('/api/admin/random/distribute', { method: 'POST', body }), (r) => `${r.toAssign} Preise verteilt · ${r.blanksAfter} Nieten`)) renderAssign();
+    }
+  }
+});
+$('#tab-assign').addEventListener('click', async (e) => {
+  if (e.target.id !== 'resetRandom') return;
+  if (await confirmDlg('Zufallsverteilung aufheben?', 'Alle zufällig zugewiesenen Preise auf noch offenen Losen werden wieder frei. Feste Zuweisungen bleiben.', { okLabel: 'Aufheben' })) {
+    if (await run(() => api('/api/admin/random/reset', { method: 'POST' }), (r) => `${r.cleared} Zuweisungen aufgehoben`)) renderAssign();
+  }
+});
+
+// ============================================================================
+// 05 Einstellungen
+// ============================================================================
+async function renderSettings() {
+  const [s, cats] = await Promise.all([api('/api/admin/settings'), api('/api/admin/categories')]);
+  cache.categories = cats;
+  $('#tab-settings').innerHTML = `
+    <header class="page-head"><div><p class="kicker">05</p><h1>Einstellungen</h1></div></header>
+    <div class="grid grid--2" style="grid-auto-flow:dense">
+      <section class="card">
+        <h2>Veranstaltung</h2><p class="muted">Name erscheint auf Stand, Beamer und im Bericht.</p>
+        <form class="stack" id="general">
+          <label class="field"><span>Name</span><input class="input" name="event_name" value="${esc(s.event_name)}" maxlength="80" required></label>
+          <label class="check"><input type="checkbox" name="consolation_enabled" ${s.consolation_enabled ? 'checked' : ''}> Nieten-Zähler für Trostpreise am Stand</label>
+          <label class="field"><span>Trostpreis nach wie vielen Nieten?</span><input class="input mono" name="consolation_threshold" type="number" min="2" max="100" value="${s.consolation_threshold}"></label>
+          <button class="btn btn--primary">Speichern</button>
+        </form>
+      </section>
+
+      <section class="card" style="grid-column:1/-1">
+        <h2>Kategorien</h2><p class="muted">Rang 0 = wertvollste. „Beamer" = auf dem Display zeigen + Gewinn-Animation.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Rang</th><th>Beamer</th><th></th></tr></thead>
+          <tbody>${cats.map((c) => `<tr data-cat="${c.id}">
+            <td><input class="input" name="name" value="${esc(c.name)}" maxlength="40" style="min-width:9rem"></td>
+            <td><input class="input mono" name="rank" type="number" value="${c.rank}" style="width:4.5rem"></td>
+            <td><input type="checkbox" name="show_on_display" ${c.show_on_display ? 'checked' : ''} aria-label="Auf Beamer zeigen" style="width:22px;height:22px;accent-color:var(--ink)"></td>
+            <td style="white-space:nowrap"><button class="btn btn--sm" data-save-cat="${c.id}">Speichern</button> ${c.prize_count ? '' : `<button class="btn btn--sm btn--ghost" data-del-cat="${c.id}">Löschen</button>`}</td>
+          </tr>`).join('')}
+          <tr data-cat="">
+            <td><input class="input" name="name" placeholder="Neue Kategorie" maxlength="40" style="min-width:9rem"></td>
+            <td><input class="input mono" name="rank" type="number" value="${cats.length}" style="width:4.5rem"></td>
+            <td><input type="checkbox" name="show_on_display" aria-label="Auf Beamer zeigen" style="width:22px;height:22px;accent-color:var(--ink)"></td>
+            <td><button class="btn btn--sm btn--gold" data-save-cat="">Anlegen</button></td>
+          </tr></tbody></table></div>
+      </section>
+
+      <section class="card">
+        <h2>PINs ändern</h2><p class="muted">4–12 Ziffern. Angemeldete Geräte der jeweiligen Rolle werden abgemeldet.</p>
+        <form class="stack" id="pins">
+          <div class="row">
+            <label class="field"><span>Rolle</span><select class="input" name="role"><option value="stand">Stand (Ausgabe)</option><option value="admin">Admin</option></select></label>
+            <label class="field"><span>Neue PIN</span><input class="input mono" name="pin" inputmode="numeric" pattern="\\d{4,12}" required autocomplete="new-password"></label>
+            <label class="field"><span>Wiederholen</span><input class="input mono" name="pin2" inputmode="numeric" pattern="\\d{4,12}" required autocomplete="new-password"></label>
+          </div>
+          <button class="btn">PIN setzen</button>
+        </form>
+      </section>
+
+      <section class="card card--danger">
+        <h2>Gefahrenzone</h2><p class="muted">Für Testläufe vor der Veranstaltung. Vorher ein DB-Backup ziehen (Übersicht).</p>
+        <div class="stack">
+          <button class="btn" data-reset="redemptions">Alle Einlösungen zurücksetzen (Testlauf)</button>
+          <button class="btn btn--danger" data-reset="all">Alles löschen: Lose, Preise, Protokoll</button>
+        </div>
+      </section>
+    </div>`;
+}
+
+$('#tab-settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'general') {
+    const body = { event_name: f.event_name.value, consolation_enabled: f.consolation_enabled.checked, consolation_threshold: Number(f.consolation_threshold.value) };
+    if (await run(() => api('/api/admin/settings', { method: 'PUT', body }), 'Gespeichert')) $('#eventName').textContent = body.event_name;
+  }
+  if (f.id === 'pins') {
+    if (f.pin.value !== f.pin2.value) return toast('PINs stimmen nicht überein', 'error');
+    const role = f.role.value;
+    if (await run(() => api(`/api/admin/pins/${role}`, { method: 'PUT', body: { pin: f.pin.value } }), 'PIN geändert')) {
+      if (role === 'admin') location.href = '/login';
+      f.reset();
+    }
+  }
+});
+
+$('#tab-settings').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if ('saveCat' in b.dataset) {
+    const row = b.closest('tr'); const id = row.dataset.cat;
+    const body = { name: $('[name=name]', row).value, rank: Number($('[name=rank]', row).value), show_on_display: $('[name=show_on_display]', row).checked };
+    if (await run(() => api(id ? `/api/admin/categories/${id}` : '/api/admin/categories', { method: id ? 'PUT' : 'POST', body }), 'Kategorie gespeichert')) renderSettings();
+  }
+  if (b.dataset.delCat) { if (await run(() => api(`/api/admin/categories/${b.dataset.delCat}`, { method: 'DELETE' }), 'Kategorie gelöscht')) renderSettings(); }
+  if (b.dataset.reset) {
+    const all = b.dataset.reset === 'all';
+    const word = await confirmDlg(all ? 'Wirklich alles löschen?' : 'Einlösungen zurücksetzen?',
+      all ? 'Alle Lose, Preise (inkl. Bilder) und das Protokoll werden unwiderruflich gelöscht. Farben, Kategorien und Einstellungen bleiben.'
+        : 'Alle Lose werden wieder „offen". Preis-Zuweisungen bleiben erhalten.', { word: true, okLabel: all ? 'Endgültig löschen' : 'Zurücksetzen' });
+    if (word) await run(() => api('/api/admin/reset', { method: 'POST', body: { mode: b.dataset.reset, confirm: word } }), 'Erledigt');
+  }
+});
+
+// ============================================================================
+// Router & Live
+// ============================================================================
+const tabs = { dashboard: renderDashboard, prizes: renderPrizes, tickets: renderTickets, assign: renderAssign, settings: renderSettings };
+let current = null;
+
+async function route() {
+  const name = tabs[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard';
+  current = name;
+  for (const a of $$('.nav__tabs a')) a.setAttribute('aria-selected', a.dataset.tab === name);
+  for (const s of $$('.tab')) s.hidden = s.id !== `tab-${name}`;
+  try { await tabs[name](); } catch (e) { toast(e.message, 'error'); }
+  $('.main').scrollTo?.(0, 0);
+}
+
+addEventListener('hashchange', route);
+$('#logoutBtn').addEventListener('click', logout);
+
+(async () => {
+  const s = await api('/api/settings');
+  $('#eventName').textContent = s.eventName;
+  cache.colors = await api('/api/colors');
+  route();
+  live('staff', {
+    stats: () => {
+      // Nur passive Ansichten automatisch neu zeichnen (keine offenen Formulare überschreiben)
+      if (current === 'dashboard') renderDashboard();
+      if (current === 'prizes' && !$('#prizeDlg').open) renderPrizes();
+    },
+  }, $('#live'));
+})().catch((e) => toast(e.message, 'error'));
