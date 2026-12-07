@@ -14,6 +14,11 @@ const X = require('./export');
 const updater = require('./update');
 
 auth.ensurePins();
+const demo = require('./demo');
+if (config.demo && db.prepare('SELECT COUNT(*) n FROM tickets').get().n === 0) {
+  const r = demo.loadDemo();
+  console.log(`[demo] Demo-Daten geladen: ${r.prizes} Preise, ${r.tickets} Lose`);
+}
 
 const app = express();
 app.disable('x-powered-by');
@@ -84,6 +89,9 @@ const uploaded = (req) => ({
 app.post('/api/login', auth.login);
 app.post('/api/logout', auth.logout);
 app.get('/api/me', (req, res) => res.json({ role: req.role || null }));
+// Demo-Modus: PINs offen anzeigen (nur wenn DEMO=1 gesetzt ist!)
+app.get('/api/demo', (req, res) => res.json(config.demo
+  ? { demo: true, standPin: config.initialStandPin, adminPin: config.initialAdminPin } : { demo: false }));
 app.get('/api/display', wrap(() => T.displayState()));
 
 app.get('/api/events', (req, res) => {
@@ -233,6 +241,7 @@ admin.post('/reset', wrap((req) => {
   const { mode, confirm } = req.body;
   if (confirm !== 'ZURÜCKSETZEN') throw new T.AppError('Bitte Bestätigungswort korrekt eingeben');
   if (mode === 'testrun' || mode === 'redemptions') { adminPin(req); return T.resetRedemptions(); }
+  if (mode === 'demo') { adminPin(req); return demo.loadDemo(); }
   if (mode === 'all') { removeUploads(T.wipeAll()); return { ok: true }; }
   throw new T.AppError('Unbekannter Modus');
 }));

@@ -16,6 +16,13 @@ if (params.get('admin')) {
   document.querySelector('.login__display').replaceWith(back);
 }
 
+api('/api/demo').then((d) => {
+  if (!d.demo) return;
+  const box = Object.assign(document.createElement('p'), { className: 'demo-hint' });
+  box.innerHTML = `<b>Demo-Version</b> Stand-PIN <code>${d.standPin}</code> · Admin-PIN <code>${d.adminPin}</code>`;
+  document.querySelector('.login__intro').append(box);
+}).catch(() => {});
+
 const render = () => {
   const n = Math.max(4, pin.length);
   dots.innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i < pin.length ? 'is-filled' : ''}"></span>`).join('');

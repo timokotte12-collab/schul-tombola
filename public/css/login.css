@@ -24,3 +24,7 @@
 @media (min-width: 860px) {
   .login { grid-template-columns: 380px 380px; align-items: center; gap: 80px; }
 }
+
+.demo-hint { margin-top: 16px; padding: 10px 14px; border: 2px dashed var(--ink); border-radius: 12px; background: var(--gold); font-weight: 600; }
+.demo-hint b { display: block; text-transform: uppercase; letter-spacing: .1em; font-size: .8rem; }
+.demo-hint code { font-family: var(--f-mono); font-weight: 800; font-size: 1.15em; }

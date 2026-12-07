@@ -57,6 +57,17 @@ Datenmodell: [schema.sql](schema.sql) (Farben, Kategorien, Preise mit Anzahl, Lo
 6. Gegen Ende: Übersicht → **Endspurt-Modus** einschalten (Banner läuft live auf dem Beamer).
 7. Danach: Übersicht → **„Abschlussbericht erstellen (PDF)"** → im Druckdialog „Als PDF speichern".
 
+## Demo-Version
+
+Zum Ausprobieren oder Vorführen (z. B. bei der Schulleitung) – eigener Datenordner `demo-data/`, echte Daten bleiben unberührt:
+
+```bash
+npm run demo              # http://localhost:3001  (Stand-PIN 1357, Admin-PIN 246810)
+npm run demo -- --reset   # Demo-Daten neu erzeugen
+```
+
+Die Demo enthält 4 Farben × 100 Lose, 13 Preise mit Sponsoren, Preis-Tags und Sortier-Zonen sowie 60 simulierte Einlösungen an Kasse 1–5. Alle Hauptpreise sind noch im Topf (Rot 77 = E-Bike). Die PINs stehen im Demo-Modus auf der Anmeldeseite – **nie mit `DEMO=1` produktiv betreiben**. Im Admin gibt es außerdem Einstellungen → Gefahrenzone → „Demo-Daten laden" (ersetzt alle Daten).
+
 ## Kassen, Vier-Augen-Check, Notfall-Tausch
 
 - **Kasse 1–5:** Jedes iPad fragt beim ersten Start, welche Kasse es ist (oben rechts änderbar). Einlösungen und Ausgaben werden pro Kasse gezählt und im Abschlussbericht aufgeschlüsselt.

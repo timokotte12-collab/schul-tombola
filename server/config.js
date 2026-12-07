@@ -16,5 +16,7 @@ module.exports = {
   // 'auto' = Secure-Cookie nur bei HTTPS (auch hinter Proxy via X-Forwarded-Proto)
   cookieSecure: process.env.COOKIE_SECURE || 'auto',
   trustProxy: process.env.TRUST_PROXY || 'loopback',
+  // Demo-Modus: Beispieldaten beim ersten Start, PINs werden auf der Login-Seite angezeigt
+  demo: process.env.DEMO === '1',
   sessionHours: Number(process.env.SESSION_HOURS) || 16,
 };

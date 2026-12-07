@@ -555,6 +555,7 @@ async function renderSettings() {
         <div class="stack">
           <button class="btn" data-reset="testrun">Testdaten zurücksetzen</button>
           <p class="muted" style="margin:-4px 0 6px">Alle Lose wieder offen, Preis-Tausche rückgängig, Protokolle geleert. Preise, Farben, Zonen und Zuweisungen bleiben.</p>
+          <button class="btn" data-reset="demo">Demo-Daten laden</button>
           <button class="btn btn--danger" data-reset="all">Alles löschen: Lose, Preise, Protokoll</button>
         </div>
       </section>
@@ -646,6 +647,11 @@ $('#tab-settings').addEventListener('click', async (e) => {
     return;
   }
   if (b.dataset.delCat) { if (await run(() => api(`/api/admin/categories/${b.dataset.delCat}`, { method: 'DELETE' }), 'Kategorie gelöscht')) renderSettings(); }
+  if (b.dataset.reset === 'demo') {
+    const r = await confirmDlg('Demo-Daten laden?', 'ALLE Lose, Preise, Farben, Kategorien und Protokolle werden durch eine Beispiel-Tombola ersetzt (400 Lose, 13 Preise, etwas simulierter Betrieb). Nur für Vorführungen!', { word: true, pin: true, okLabel: 'Demo laden' });
+    if (r && await run(() => api('/api/admin/reset', { method: 'POST', body: { mode: 'demo', confirm: r.word, pin: r.pin } }), 'Demo-Daten geladen')) location.reload();
+    return;
+  }
   if (b.dataset.reset === 'testrun') {
     if (!(await confirmDlg('Testdaten zurücksetzen?', 'Alle Lose werden wieder „offen", Preis-Tausche werden rückgängig gemacht, fehlende Exemplare zurückgesetzt und alle Protokolle (Ereignisse + Audit-Log) gelöscht. Preise, Farben, Sortier-Zonen und Zuweisungen bleiben. Nicht während der Veranstaltung!', { okLabel: 'Weiter' }))) return;
     const r = await confirmDlg('Zweite Bestätigung', 'Das kann nicht rückgängig gemacht werden. Vorher am besten ein DB-Backup ziehen.', { word: true, pin: true, okLabel: 'Endgültig zurücksetzen' });
