@@ -237,3 +237,12 @@ td.num, th.num { text-align: right; font-family: var(--f-mono); }
 .sales-hours { height: 170px; }
 .sales-hours em { font-style: normal; font-size: .68rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
 .sales-hours i { background: var(--gold); border: 2px solid var(--ink); border-bottom: 0; }
+
+/* --- Team ------------------------------------------------------------------------- */
+.team-actions { align-items: center; margin-bottom: 14px; }
+.team-actions .toggle { margin-left: auto; }
+.team-table tr.is-off td { color: var(--ink-3); }
+.team-table tr.is-off td b { text-decoration: line-through; }
+.team-row-acts { white-space: nowrap; text-align: right; }
+.team-row-acts .btn { margin-left: 4px; }
+.team-add { margin-top: 16px; }

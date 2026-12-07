@@ -352,3 +352,4 @@ html:has(.stand) { overscroll-behavior: none; }
 .wheel__result b.is-nothing { background: var(--paper-2); }
 .sheet__card:has(.wheel) { width: min(640px, 100%); }
 @media (prefers-reduced-motion: reduce) { .wheel__rotor { transition-duration: 1.2s; } }
+.who-chip { background: var(--gold); border: 2px solid var(--ink); font-weight: 800; }

@@ -43,17 +43,17 @@ function prizesCsv() {
 function salesCsv() {
   const rows = db.prepare('SELECT * FROM sales_logs ORDER BY id').all();
   const items = (s) => { try { return JSON.parse(s.items || '[]').map((i) => `${i.qty}× ${i.count} Lose`).join(', '); } catch { return ''; } };
-  return toCsv(['Nr.', 'Zeit', 'Gerät', 'Pakete', 'Lose', 'Betrag (€)', 'Gegeben (€)', 'Rückgeld (€)', 'Storniert'],
-    rows.map((s) => [s.id, dt(s.ts), s.device_name, items(s), s.tickets, (s.amount_cents / 100).toFixed(2).replace('.', ','),
+  return toCsv(['Nr.', 'Zeit', 'Gerät', 'Person', 'Pakete', 'Lose', 'Betrag (€)', 'Gegeben (€)', 'Rückgeld (€)', 'Storniert'],
+    rows.map((s) => [s.id, dt(s.ts), s.device_name, s.actor, items(s), s.tickets, (s.amount_cents / 100).toFixed(2).replace('.', ','),
       s.given_cents === null ? '' : (s.given_cents / 100).toFixed(2).replace('.', ','),
       s.change_cents === null ? '' : (s.change_cents / 100).toFixed(2).replace('.', ','), s.voided_at ? dt(s.voided_at) : '']));
 }
 
 function logCsv() {
-  const rows = db.prepare(`SELECT l.ts, l.type, l.role, l.station, c.name color, t.number, p.title, l.details FROM event_log l
+  const rows = db.prepare(`SELECT l.ts, l.type, l.role, l.station, l.actor, c.name color, t.number, p.title, l.details FROM event_log l
     LEFT JOIN tickets t ON t.id = l.ticket_id LEFT JOIN colors c ON c.id = t.color_id LEFT JOIN prizes p ON p.id = l.prize_id ORDER BY l.id`).all();
-  return toCsv(['Zeit', 'Ereignis', 'Rolle', 'Kasse', 'Farbe', 'Nummer', 'Preis', 'Details'],
-    rows.map((r) => [dt(r.ts), r.type, r.role, r.station, r.color, r.number, r.title, r.details]));
+  return toCsv(['Zeit', 'Ereignis', 'Rolle', 'Kasse', 'Person', 'Farbe', 'Nummer', 'Preis', 'Details'],
+    rows.map((r) => [dt(r.ts), r.type, r.role, r.station, r.actor, r.color, r.number, r.title, r.details]));
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,4 +165,33 @@ function qrSignHtml(url, svg) {
 </body></html>`;
 }
 
-module.exports = { qrSignHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };
+// Team-Zugänge: Übersicht (A4-Liste) oder Ausschneide-Zettel (3 × 4 pro Seite)
+function teamPrintHtml(kind, people, url, qrSvg) {
+  const name = getSetting('event_name', 'Tombola');
+  const today = new Date().toLocaleDateString('de-DE', { timeZone: TZ });
+  const head = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${kind === 'slips' ? 'Zugangs-Zettel' : 'Team-Zugänge'} – ${esc(name)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/team-print.css"></head><body class="tp tp--${kind}">
+<button id="printBtn" class="noprint">Drucken / Als PDF speichern</button>`;
+  const foot = '<script src="/js/report.js"></script></body></html>';
+  if (!people.length) return `${head}<p class="tp__empty">Noch keine Team-Konten angelegt.</p>${foot}`;
+  if (kind === 'slips') {
+    return `${head}<main class="slips">${people.map((p) => `
+  <article class="slip">
+    <header><span>${esc(name)}</span><span>Team-Zugang</span></header>
+    <h2>${esc(p.name)}</h2>
+    <dl><div><dt>Kürzel</dt><dd>${esc(p.initials)}</dd></div><div><dt>PIN</dt><dd>${esc(p.pin || '????')}</dd></div></dl>
+    <div class="slip__foot"><div class="slip__qr">${qrSvg}</div><p>Anmelden unter<br><b>${esc(url.replace(/^https?:\/\//, ''))}</b><br>Kürzel + PIN eingeben.<br><em>Nicht weitergeben – jede Aktion wird mit deinem Namen gespeichert.</em></p></div>
+  </article>`).join('')}</main>${foot}`;
+  }
+  return `${head}<main class="sheet">
+  <header class="sheet__head"><div><p class="kicker">${esc(name)} · Stand ${esc(today)}</p><h1>Team-Zugänge</h1>
+  <p>Anmeldung unter <b>${esc(url)}</b> mit Kürzel + 4-stelliger PIN. Vertraulich – nach der Veranstaltung vernichten.</p></div>
+  <div class="sheet__qr">${qrSvg}</div></header>
+  <table><thead><tr><th>#</th><th>Name</th><th>Kürzel</th><th>PIN</th><th>Rolle</th><th>Erhalten (Unterschrift)</th></tr></thead><tbody>
+  ${people.map((p, i) => `<tr class="${p.active ? '' : 'is-off'}"><td>${i + 1}</td><td>${esc(p.name)}</td><td class="mono">${esc(p.initials)}</td><td class="mono">${esc(p.pin || '????')}</td><td>${p.is_admin ? 'Admin' : 'Stand/Verkauf'}${p.active ? '' : ' (gesperrt)'}</td><td class="sig"></td></tr>`).join('')}
+  </tbody></table>
+  <p class="sheet__note">${people.length} Personen. Neue PIN oder Sperre: Admin → Einstellungen → Team.</p>
+</main>${foot}`;
+}
+
+module.exports = { qrSignHtml, teamPrintHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };

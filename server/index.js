@@ -13,6 +13,8 @@ const T = require('./tombola');
 const X = require('./export');
 const updater = require('./update');
 const E = require('./extras');
+const team = require('./team');
+const { requestContext } = require('./db');
 const QRCode = require('qrcode');
 
 auth.ensurePins();
@@ -40,6 +42,8 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '200kb' }));
 app.use(auth.attachRole);
+// Jede Aktion dieses Requests mit der angemeldeten Person protokollieren
+app.use((req, _res, next) => requestContext.run({ actor: req.user ? `${req.user.initials} (${req.user.name})` : null }, next));
 app.use(auth.sameOrigin);
 
 // --- Statische Dateien ----------------------------------------------------------
@@ -71,6 +75,16 @@ app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
 app.get('/stand', auth.requirePage('stand'), page('stand.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
 app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
+// Team-Zugänge drucken: ?kind=list (Übersicht) | slips (Ausschneide-Zettel)
+app.get('/admin/team/print', auth.requirePage('admin'), async (req, res, next) => {
+  try {
+    const url = `${req.protocol}://${req.get('host')}/login`;
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#16130E', light: '#FFFFFF' } });
+    const ids = String(req.query.ids || '').split(',').map(Number).filter(Boolean);
+    const people = team.list(true).filter((p) => (ids.length ? ids.includes(p.id) : p.active));
+    res.set('Cache-Control', 'no-store').type('html').send(X.teamPrintHtml(req.query.kind === 'slips' ? 'slips' : 'list', people, url, svg));
+  } catch (e) { next(e); }
+});
 
 // --- Hilfen -----------------------------------------------------------------------
 const wrap = (fn) => (req, res, next) => { try { const r = fn(req, res); if (r !== undefined) res.json(r); } catch (e) { next(e); } };
@@ -100,7 +114,7 @@ const uploaded = (req) => ({
 // ============================================================================
 app.post('/api/login', auth.login);
 app.post('/api/logout', auth.logout);
-app.get('/api/me', (req, res) => res.json({ role: req.role || null }));
+app.get('/api/me', (req, res) => res.json({ role: req.role || null, user: req.user || null }));
 // Demo-Modus: PINs offen anzeigen (nur wenn DEMO=1 gesetzt ist!)
 app.get('/api/demo', (req, res) => res.json(config.demo
   ? { demo: true, standPin: config.initialStandPin, adminPin: config.initialAdminPin } : { demo: false }));
@@ -191,6 +205,13 @@ admin.get('/audit', wrap(() => T.auditLog()));
 admin.get('/devices', wrap(() => E.listDevices()));
 admin.delete('/devices/:id', wrap((req) => { E.forgetDevice(req.params.id); return { ok: true }; }));
 // Verkauf
+// Team-Konten
+admin.get('/team', wrap(() => ({ people: team.list(), teamOnly: getSetting('team_only') === '1', activity: team.activity() })));
+admin.post('/team', wrap((req) => ({ created: team.createMany(req.body.text) })));
+admin.put('/team/settings', wrap((req) => { setSetting('team_only', req.body.teamOnly ? '1' : '0'); return { ok: true }; }));
+admin.put('/team/:id', wrap((req) => team.update(id(req), req.body)));
+admin.post('/team/:id/pin', wrap((req) => team.resetPin(id(req), req.body?.pin)));
+admin.delete('/team/:id', wrap((req) => { team.remove(id(req)); return { ok: true }; }));
 admin.get('/sales', wrap(() => ({ ...E.salesSummary(), packages: E.getPackages() })));
 admin.get('/sales/overview', wrap((req) => E.salesOverview({ limit: req.query.limit, device: String(req.query.device || '') })));
 admin.put('/sales/packages', wrap((req) => E.setPackages(req.body.packages)));

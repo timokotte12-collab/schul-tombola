@@ -22,12 +22,16 @@
   <main class="login">
     <section class="login__intro">
       <p class="kicker">Tombola-Stand</p>
-      <h1>PIN<br>eingeben</h1>
-      <p class="muted">Stand-PIN für die Ausgabe, Admin-PIN für Preise, Lose und Auswertung.</p>
+      <h1>Kürzel &amp; PIN<br>eingeben</h1>
+      <p class="muted">Mit deinem persönlichen Kürzel und deiner 4-stelligen PIN – so wird jede Ausgabe und jeder Verkauf dir zugeordnet.</p>
       <a class="btn btn--ghost btn--sm login__display" href="/display">Beamer-Ansicht öffnen →</a>
     </section>
 
     <form class="login__card stub" id="login" autocomplete="off">
+      <label class="login__ini"><span>Dein Kürzel</span>
+        <input id="initials" maxlength="5" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="z. B. TIM" enterkeyhint="next">
+        <small>Leer lassen für die gemeinsame Stand- oder Admin-PIN</small>
+      </label>
       <div class="pin" id="pinDots" role="status" aria-live="polite"></div>
       <p class="login__error" id="error" role="alert"></p>
       <div class="pad" id="pad">

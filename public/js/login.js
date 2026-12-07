@@ -5,6 +5,10 @@ import { $, api } from './common.js';
 let pin = '';
 const dots = $('#pinDots');
 const err = $('#error');
+const ini = $('#initials');
+ini.value = localStorage.getItem('tombola.initials') || '';
+ini.addEventListener('input', () => { ini.value = ini.value.toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, ''); });
+ini.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ini.blur(); } });
 const params = new URLSearchParams(location.search);
 const next = params.get('next');
 if (params.get('denied') || params.get('admin')) {
@@ -40,7 +44,7 @@ $('#pad').addEventListener('click', (e) => {
   if (k) press(k);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target === ini) return;
   if (/^\d$/.test(e.key)) { press(e.key); e.preventDefault(); }
   else if (e.key === 'Backspace') { press('del'); e.preventDefault(); }
   else if (e.key === 'Enter') { e.preventDefault(); submit(); }
@@ -49,7 +53,9 @@ document.addEventListener('keydown', (e) => {
 async function submit() {
   if (pin.length < 4) return;
   try {
-    const { role } = await api('/api/login', { method: 'POST', body: { pin } });
+    const initials = ini.value.trim();
+    const { role } = await api('/api/login', { method: 'POST', body: { pin, initials } });
+    if (initials) localStorage.setItem('tombola.initials', initials); else localStorage.removeItem('tombola.initials');
     location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : role === 'admin' ? '/admin' : '/stand';
   } catch (ex) {
     err.textContent = ex.message;

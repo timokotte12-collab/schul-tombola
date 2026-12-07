@@ -1,7 +1,7 @@
 'use strict';
 // Geräte-Monitor, Verkaufs-Kasse, Glücksrad.
 const crypto = require('node:crypto');
-const { db, getSetting, setSetting, log, now } = require('./db');
+const { db, getSetting, setSetting, log, now, currentActor, withActor } = require('./db');
 const events = require('./events');
 const { AppError } = require('./tombola');
 
@@ -94,8 +94,8 @@ function createSale({ items, given_cents: given, deviceId, deviceName }) {
     if (given < amount) throw new AppError('Gegebener Betrag reicht nicht');
     change = given - amount;
   } else given = null;
-  const id = db.prepare(`INSERT INTO sales_logs (device_id, device_name, tickets, amount_cents, given_cents, change_cents, items)
-    VALUES (?,?,?,?,?,?,?)`).run(clip(deviceId, 64) || null, clip(deviceName, 40), tickets, amount, given, change, JSON.stringify(lines)).lastInsertRowid;
+  const id = db.prepare(`INSERT INTO sales_logs (device_id, device_name, tickets, amount_cents, given_cents, change_cents, items, actor)
+    VALUES (?,?,?,?,?,?,?,?)`).run(clip(deviceId, 64) || null, clip(deviceName, 40), tickets, amount, given, change, JSON.stringify(lines), currentActor()).lastInsertRowid;
   push('sales', salesSummary);
   return db.prepare('SELECT * FROM sales_logs WHERE id = ?').get(id);
 }
@@ -111,7 +111,7 @@ function voidSale(id, deviceId, role) {
   }
   db.prepare('UPDATE sales_logs SET voided_at = ? WHERE id = ?').run(now(), s.id);
   db.prepare(`INSERT INTO audit_logs (action, actor, note) VALUES ('sale_void', ?, ?)`)
-    .run(s.device_name || 'Kasse', `Verkauf #${s.id}: ${s.tickets} Lose, ${(s.amount_cents / 100).toFixed(2)} € storniert`);
+    .run(withActor(s.device_name || 'Kasse'), `Verkauf #${s.id}: ${s.tickets} Lose, ${(s.amount_cents / 100).toFixed(2)} € storniert`);
   push('sales', salesSummary);
   return { ok: true };
 }

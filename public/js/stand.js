@@ -564,6 +564,11 @@ function flash(k) {
   document.title = `Ausgabe · ${settings.eventName}`;
   // Admin-Knopf immer sichtbar; mit Stand-PIN angemeldet -> erst Admin-PIN abfragen
   if (me.role !== 'admin') $('#adminLink').href = '/login?next=%2Fadmin&admin=1';
+  // Angemeldete Person sichtbar machen (Kürzel-Chip neben dem Logout)
+  if (me.user) {
+    const chip = Object.assign(document.createElement('span'), { className: 'chip mono who-chip', textContent: me.user.initials, title: `Angemeldet: ${me.user.name}` });
+    $('#logoutBtn').before(chip);
+  }
   renderColors(); renderConsol(); renderHistory(); renderStats(stats); renderStation();
   if (!state.station) pickStation();
   loadPickups();

@@ -78,6 +78,13 @@ Die Demo enthält 4 Farben × 100 Lose, 13 Preise mit Sponsoren, Preis-Tags und 
 - **Soundboard:** Übersicht → 4 Knöpfe, Ton kommt am Beamer-PC. Dort einmal „Audio aktivieren" klicken; Lautstärke/Stumm erscheinen unten links bei Mausbewegung. Die Töne werden im Browser erzeugt, es gibt keine Sound-Dateien.
 - **QR-Schild:** Übersicht → „QR-Code-Schild drucken" (A4). Der QR-Code zeigt auf `/live` unter der Adresse, mit der du den Admin gerade geöffnet hast. Öffne den Admin deshalb über die Adresse, die auch Besucher-Handys erreichen.
 
+## Team-Konten (Kürzel + PIN)
+
+- Admin → Einstellungen → **Team & Zugänge**: Namen eintragen (Komma oder eine pro Zeile), Kürzel (erste 3 Buchstaben) und 4-stellige PIN werden erzeugt. Mit `Name;Kürzel;PIN` pro Zeile lassen sich feste Werte übernehmen.
+- Anmeldung: Kürzel + PIN auf `/login`. Jede Einlösung, Ausgabe, Korrektur, jeder Tausch und Verkauf wird mit der Person gespeichert (CSV Protokoll, CSV Verkäufe, Abschlussbericht, Aktivität in der Team-Tabelle).
+- „Alle Zugänge (PDF)“ = Liste mit Unterschriftsspalte, „Ausschneide-Zettel (PDF)“ = 12 Zettel pro A4-Seite mit QR-Code zur Anmeldung. ✂ in einer Zeile druckt nur den Zettel dieser Person.
+- „Neue PIN“ oder „Sperren“ meldet die Person sofort auf allen Geräten ab. Schalter **Nur persönliche Anmeldung** deaktiviert die gemeinsame Stand-PIN (Admin-PIN bleibt).
+
 ## Kassen, Vier-Augen-Check, Notfall-Tausch
 
 - **Kasse 1–5:** Jedes iPad fragt beim ersten Start, welche Kasse es ist (oben rechts änderbar). Einlösungen und Ausgaben werden pro Kasse gezählt und im Abschlussbericht aufgeschlüsselt.

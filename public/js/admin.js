@@ -663,6 +663,7 @@ async function renderSettings() {
           </tr></tbody></table></div>
       </section>
 
+      <section class="card" id="teamCard" style="grid-column:1/-1"><h2>Team &amp; Zugänge</h2><p class="muted">Lädt …</p></section>
       <section class="card" id="packCard"><h2>Los-Verkauf: Pakete</h2><p class="muted">Lädt …</p></section>
       <section class="card" id="wheelCard" style="grid-column:1/-1"><h2>Nieten-Glücksrad</h2><p class="muted">Lädt …</p></section>
       <section class="card">
@@ -692,11 +693,64 @@ async function renderSettings() {
       </section>
     </div>`;
   loadUpdate();
+  loadTeamCard();
   loadPackCard();
   loadWheelCard();
 }
 
 // --- Verkaufs-Pakete ------------------------------------------------------------------
+// --- Team-Konten -----------------------------------------------------------------------
+async function loadTeamCard() {
+  const { people, teamOnly, activity } = await api('/api/admin/team');
+  const act = Object.fromEntries(activity.map((a) => [a.actor, a]));
+  const printUrl = (kind, ids) => `/admin/team/print?kind=${kind}&print=1${ids ? `&ids=${ids}` : ''}`;
+  $('#teamCard').innerHTML = `<h2>Team &amp; Zugänge</h2>
+    <p class="muted">Jede Person meldet sich mit eigenem Kürzel + 4-stelliger PIN an. Jede Einlösung, Ausgabe, Korrektur und jeder Verkauf wird mit der Person gespeichert (Protokoll-CSV, Verkaufs-CSV, Abschlussbericht).</p>
+    <div class="row team-actions">
+      <a class="btn btn--primary" href="${printUrl('list')}" target="_blank" rel="noopener">Alle Zugänge (PDF)</a>
+      <a class="btn" href="${printUrl('slips')}" target="_blank" rel="noopener">✂ Ausschneide-Zettel (PDF)</a>
+      <label class="toggle" title="Gemeinsame Stand-PIN abschalten – Anmeldung nur noch mit Kürzel (Admin-PIN geht weiter)"><input type="checkbox" id="teamOnly" ${teamOnly ? 'checked' : ''}><span></span><b>${teamOnly ? 'Nur persönliche Anmeldung' : 'Gemeinsame Stand-PIN erlaubt'}</b></label>
+    </div>
+    <div class="table-wrap"><table class="team-table"><thead><tr><th>Name</th><th>Kürzel</th><th>Rolle</th><th>Zuletzt angemeldet</th><th class="num">Einlös.</th><th class="num">Ausgeg.</th><th class="num">Verkäufe</th><th></th></tr></thead><tbody>
+    ${people.map((p) => { const a = act[`${p.initials} (${p.name})`] || {}; return `<tr class="${p.active ? '' : 'is-off'}" data-id="${p.id}">
+      <td><b>${esc(p.name)}</b></td><td class="mono"><b>${esc(p.initials)}</b></td>
+      <td><label class="check"><input type="checkbox" data-admin ${p.is_admin ? 'checked' : ''}> Admin</label></td>
+      <td>${p.last_login ? esc(fmtDateTime(p.last_login)) : '<span class="muted">noch nie</span>'}</td>
+      <td class="num">${a.redeemed || 0}</td><td class="num">${a.issued || 0}</td><td class="num">${a.sales || 0}${a.amount_cents ? ` · ${eur(a.amount_cents)}` : ''}</td>
+      <td class="team-row-acts"><a class="btn btn--sm" href="${printUrl('slips', p.id)}" target="_blank" rel="noopener" title="Zettel nur für ${esc(p.name)}">✂</a>
+        <button class="btn btn--sm" data-pin>Neue PIN</button>
+        <button class="btn btn--sm" data-active>${p.active ? 'Sperren' : 'Entsperren'}</button>
+        <button class="btn btn--sm btn--ghost" data-del aria-label="${esc(p.name)} löschen">×</button></td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">Noch keine Personen – unten Namen eintragen.</td></tr>'}
+    </tbody></table></div>
+    <form class="stack team-add" id="teamForm">
+      <label class="field"><span>Personen hinzufügen</span><textarea class="input" name="text" rows="3" placeholder="Timo, Henrik, Saskia … (eine pro Zeile oder mit Komma)&#10;Optional mit festen Werten: Name;Kürzel;PIN"></textarea>
+      <small>Kürzel (erste 3 Buchstaben) und PIN werden automatisch erzeugt.</small></label>
+      <div class="row"><button class="btn btn--primary">Anlegen</button></div>
+    </form>`;
+  $('#teamOnly').onchange = async (e) => { await run(() => api('/api/admin/team/settings', { method: 'PUT', body: { teamOnly: e.target.checked } }), 'Gespeichert'); loadTeamCard(); };
+  $('#teamForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await run(() => api('/api/admin/team', { method: 'POST', body: { text: e.target.text.value } }));
+    if (r) { toast(`${r.created.length} angelegt: ${r.created.map((c) => `${c.name} ${c.initials}`).join(', ')}`); loadTeamCard(); }
+  };
+  $('#teamCard tbody').onclick = async (e) => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    const pid = tr.dataset.id; const name = tr.querySelector('b').textContent;
+    if (e.target.closest('[data-pin]') && await confirmDlg(`Neue PIN für ${name}?`, 'Die alte PIN gilt sofort nicht mehr, das Gerät wird abgemeldet. Danach den neuen Zettel drucken.', { okLabel: 'Neue PIN' })) {
+      const r = await run(() => api(`/api/admin/team/${pid}/pin`, { method: 'POST' }));
+      if (r) { toast(`Neue PIN für ${r.name}: ${r.pin}`); loadTeamCard(); }
+    }
+    if (e.target.closest('[data-active]')) { if (await run(() => api(`/api/admin/team/${pid}`, { method: 'PUT', body: { active: tr.classList.contains('is-off') } }), 'Gespeichert')) loadTeamCard(); }
+    if (e.target.closest('[data-del]') && await confirmDlg(`${name} löschen?`, 'Das Konto wird entfernt. Bereits protokollierte Aktionen bleiben mit dem Namen erhalten.', { okLabel: 'Löschen' })) {
+      if (await run(() => api(`/api/admin/team/${pid}`, { method: 'DELETE' }), 'Gelöscht')) loadTeamCard();
+    }
+  };
+  $('#teamCard tbody').onchange = async (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (e.target.matches('[data-admin]')) await run(() => api(`/api/admin/team/${tr.dataset.id}`, { method: 'PUT', body: { is_admin: e.target.checked } }), 'Rolle gespeichert');
+  };
+}
+
 async function loadPackCard() {
   const { packages } = await api('/api/admin/sales');
   const row = (p = { count: '', price_cents: '' }) => `<div class="row pack-row">

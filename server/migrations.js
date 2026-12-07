@@ -121,6 +121,26 @@ const MIGRATIONS = [
       if (!db.prepare('PRAGMA table_info(devices)').all().some((c) => c.name === 'battery_note')) db.exec('ALTER TABLE devices ADD COLUMN battery_note TEXT');
     },
   },
+  {
+    version: 4,
+    name: 'Team-Konten (Kürzel + PIN) und Protokoll pro Person',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS helpers (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT NOT NULL,
+        initials   TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        pin_hash   TEXT NOT NULL,
+        pin_enc    TEXT,
+        is_admin   INTEGER NOT NULL DEFAULT 0,
+        active     INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        last_login TEXT
+      )`);
+      const has = (t, c) => db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+      if (!has('event_log', 'actor')) db.exec('ALTER TABLE event_log ADD COLUMN actor TEXT');
+      if (!has('sales_logs', 'actor')) db.exec('ALTER TABLE sales_logs ADD COLUMN actor TEXT');
+    },
+  },
 ];
 
 function migrate(db, dataDir) {

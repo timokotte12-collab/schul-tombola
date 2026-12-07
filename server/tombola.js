@@ -1,7 +1,7 @@
 'use strict';
 // Fachlogik: Lose, Preise, Einlösung, Verteilung, Statistik.
 const crypto = require('node:crypto');
-const { db, getSetting, setSetting, log, now } = require('./db');
+const { db, getSetting, setSetting, log, now, withActor } = require('./db');
 const events = require('./events');
 
 class AppError extends Error {
@@ -199,7 +199,7 @@ function undo(ticketId, role, station = null) {
   log('undo', { role, station, ticketId: t.id, prizeId: t.prize_id, details: { previous: t.status } });
   db.prepare(`INSERT INTO audit_logs (action, station, ticket_id, ticket_label, old_prize_id, old_title, actor, note)
     VALUES ('undo', ?, ?, ?, ?, ?, ?, ?)`).run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title,
-    role === 'admin' ? 'Admin' : `Ausgabe${station ? ` Kasse ${station}` : ''}`,
+    withActor(role === 'admin' ? 'Admin' : `Ausgabe${station ? ` Kasse ${station}` : ''}`),
     `Buchung zurückgenommen (vorher: ${{ won: 'Gewinn', issued: 'ausgegeben', blank: 'Niete' }[t.status] || t.status}) – Los wieder offen`);
   changed();
   return getTicket(t.id);
@@ -243,7 +243,7 @@ function swapPrize(ticketId, newPrizeId, station = null) {
     db.prepare("UPDATE tickets SET prize_id = ?, assign_mode = 'fixed', approved_at = ?, approved_by = ? WHERE id = ?").run(newPrizeId, now(), by, t.id);
     db.prepare(`INSERT INTO audit_logs (action, station, ticket_id, ticket_label, old_prize_id, old_title, new_prize_id, new_title, actor, note)
       VALUES ('swap', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title, np.id, np.title, by, 'Alter Preis als fehlend / zu prüfen markiert');
+      .run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title, np.id, np.title, withActor(by), 'Alter Preis als fehlend / zu prüfen markiert');
     log('swap', { role: 'supervisor', station, ticketId: t.id, prizeId: np.id,
       details: { from: t.prize_title, to: np.title, fromPrizeId: t.prize_id, fromMode: t.assign_mode } });
     return getTicket(t.id);
@@ -258,7 +258,7 @@ function markFound(prizeId) {
   if (!p) throw new AppError('Preis nicht gefunden', 404);
   if (p.missing_count <= 0) throw new AppError('Kein fehlendes Exemplar vermerkt', 409);
   db.prepare('UPDATE prizes SET missing_count = missing_count - 1 WHERE id = ?').run(p.id);
-  db.prepare("INSERT INTO audit_logs (action, old_prize_id, old_title, actor, note) VALUES ('missing_found', ?, ?, 'Admin', 'Fehlendes Exemplar wiedergefunden')").run(p.id, p.title);
+  db.prepare("INSERT INTO audit_logs (action, old_prize_id, old_title, actor, note) VALUES ('missing_found', ?, ?, ?, 'Fehlendes Exemplar wiedergefunden')").run(p.id, p.title, withActor('Admin'));
   changed();
 }
 

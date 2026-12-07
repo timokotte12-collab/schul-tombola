@@ -1,7 +1,8 @@
 'use strict';
 const crypto = require('node:crypto');
 const config = require('./config');
-const { getSetting, setSetting } = require('./db');
+const { db, getSetting, setSetting } = require('./db');
+const team = require('./team');
 
 const COOKIE = 'tombola_session';
 
@@ -45,8 +46,10 @@ function ensurePins() {
 const b64 = (s) => Buffer.from(s).toString('base64url');
 const sign = (data) => crypto.createHmac('sha256', getSetting('session_secret')).update(data).digest('base64url');
 
-function issueToken(role) {
-  const payload = b64(JSON.stringify({ r: role, exp: Date.now() + config.sessionHours * 3600e3, v: getSetting(`${role}_pin_hash`).slice(0, 8) }));
+// Team-Konto: u = Personen-ID, v = Präfix des PIN-Hashes der Person (PIN-Wechsel/Deaktivieren meldet ab)
+function issueToken(role, helper = null) {
+  const v = helper ? helper.pin_hash.slice(0, 8) : getSetting(`${role}_pin_hash`).slice(0, 8);
+  const payload = b64(JSON.stringify({ r: role, ...(helper ? { u: helper.id } : {}), exp: Date.now() + config.sessionHours * 3600e3, v }));
   return `${payload}.${sign(payload)}`;
 }
 
@@ -58,9 +61,14 @@ function readToken(token) {
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
     if (data.exp < Date.now()) return null;
+    if (data.u) {
+      const h = db.prepare('SELECT * FROM helpers WHERE id = ?').get(data.u);
+      if (!h || !h.active || data.v !== h.pin_hash.slice(0, 8)) return null;
+      return { role: h.is_admin ? 'admin' : 'stand', user: { id: h.id, name: h.name, initials: h.initials } };
+    }
     // PIN-Wechsel invalidiert bestehende Sessions dieser Rolle
     if (data.v !== (getSetting(`${data.r}_pin_hash`) || '').slice(0, 8)) return null;
-    return data.r;
+    return { role: data.r, user: null };
   } catch { return null; }
 }
 
@@ -89,7 +97,9 @@ function registerFail(ip) {
 
 // --- Middleware ---------------------------------------------------------------
 function attachRole(req, _res, next) {
-  req.role = readToken(parseCookies(req.headers.cookie)[COOKIE]);
+  const s = readToken(parseCookies(req.headers.cookie)[COOKIE]);
+  req.role = s?.role || null;
+  req.user = s?.user || null;
   next();
 }
 
@@ -119,10 +129,26 @@ function login(req, res) {
   const wait = loginBlockedFor(ip);
   if (wait) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte ${wait} s warten.` });
   const pin = String(req.body?.pin || '');
-  const role = ['admin', 'stand'].find((r) => verifyPin(pin, getSetting(`${r}_pin_hash`)));
+  const initials = String(req.body?.initials || '').trim();
+  // Persönliches Konto: Kürzel + PIN (Sperre zusätzlich pro Kürzel gegen PIN-Raten)
+  if (initials) {
+    const k = `ini:${initials.toUpperCase()}`;
+    const w = loginBlockedFor(k);
+    if (w) return res.status(429).json({ error: `Zu viele Fehlversuche für ${initials.toUpperCase()}. Bitte ${w} s warten.` });
+    const h = team.authenticate(initials, pin);
+    if (!h) { registerFail(ip); registerFail(k); return res.status(401).json({ error: 'Kürzel oder PIN falsch' }); }
+    attempts.delete(ip); attempts.delete(k);
+    const role = h.is_admin ? 'admin' : 'stand';
+    res.setHeader('Set-Cookie', `${COOKIE}=${issueToken(role, h)}; ${cookieOptions(req)}; Max-Age=${config.sessionHours * 3600}`);
+    return res.json({ role, user: { name: h.name, initials: h.initials } });
+  }
+  // Gemeinsame PINs; mit "Nur persönliche Anmeldung" geht ohne Kürzel nur noch die Admin-PIN
+  const roles = getSetting('team_only') === '1' ? ['admin'] : ['admin', 'stand'];
+  const role = roles.find((r) => verifyPin(pin, getSetting(`${r}_pin_hash`)));
   if (!role) {
     registerFail(ip);
-    return res.status(401).json({ error: 'Falsche PIN' });
+    const teamOnly = getSetting('team_only') === '1' && verifyPin(pin, getSetting('stand_pin_hash'));
+    return res.status(401).json({ error: teamOnly ? 'Bitte mit deinem Kürzel anmelden' : 'Falsche PIN' });
   }
   attempts.delete(ip);
   res.setHeader('Set-Cookie', `${COOKIE}=${issueToken(role)}; ${cookieOptions(req)}; Max-Age=${config.sessionHours * 3600}`);
