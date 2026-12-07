@@ -114,6 +114,13 @@ const MIGRATIONS = [
       ins.run('sale_packages', JSON.stringify([{ count: 1, price_cents: 100 }, { count: 6, price_cents: 500 }, { count: 15, price_cents: 1000 }]));
     },
   },
+  {
+    version: 3,
+    name: 'Geräte: Grund für fehlenden Akkustand',
+    up(db) {
+      if (!db.prepare('PRAGMA table_info(devices)').all().some((c) => c.name === 'battery_note')) db.exec('ALTER TABLE devices ADD COLUMN battery_note TEXT');
+    },
+  },
 ];
 
 function migrate(db, dataDir) {

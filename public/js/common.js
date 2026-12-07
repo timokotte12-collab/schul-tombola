@@ -206,6 +206,7 @@ export function startHeartbeat(info) {
   const beat = () => api('/api/heartbeat', { method: 'POST', body: {
     id: device.id, ...info(), lastAction: device.lastAction,
     battery: battery ? battery.level : null, charging: battery ? battery.charging : null,
+    batteryNote: battery ? null : !window.isSecureContext ? 'nohttps' : !navigator.getBattery ? 'unsupported' : 'denied',
   } }).catch(() => {});
   beat();
   setInterval(beat, 15000);

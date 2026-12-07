@@ -31,13 +31,14 @@ function heartbeat(b, ua = '') {
   const station = Number.isInteger(Number(b.station)) && b.station >= 1 && b.station <= 9 ? Number(b.station) : null;
   const battery = typeof b.battery === 'number' && b.battery >= 0 && b.battery <= 1 ? b.battery : null;
   const charging = typeof b.charging === 'boolean' ? (b.charging ? 1 : 0) : null;
+  const note = battery === null && ['nohttps', 'unsupported', 'denied'].includes(b.batteryNote) ? b.batteryNote : null;
   const lastAction = b.lastAction ? new Date(b.lastAction) : null;
-  db.prepare(`INSERT INTO devices (id, name, mode, station, battery, charging, last_seen, last_action, user_agent)
-    VALUES (@id, @name, @mode, @station, @battery, @charging, @seen, @action, @ua)
+  db.prepare(`INSERT INTO devices (id, name, mode, station, battery, charging, battery_note, last_seen, last_action, user_agent)
+    VALUES (@id, @name, @mode, @station, @battery, @charging, @note, @seen, @action, @ua)
     ON CONFLICT(id) DO UPDATE SET name=excluded.name, mode=excluded.mode, station=excluded.station, battery=excluded.battery,
-      charging=excluded.charging, last_seen=excluded.last_seen,
+      charging=excluded.charging, battery_note=excluded.battery_note, last_seen=excluded.last_seen,
       last_action=COALESCE(excluded.last_action, devices.last_action), user_agent=excluded.user_agent`)
-    .run({ id, name: clip(b.name, 40), mode, station, battery, charging, seen: now(),
+    .run({ id, name: clip(b.name, 40), mode, station, battery, charging, note, seen: now(),
       action: lastAction && !Number.isNaN(+lastAction) ? lastAction.toISOString() : null, ua: clip(ua, 200) });
   push('devices', listDevices);
   return { ok: true, serverTime: now() };

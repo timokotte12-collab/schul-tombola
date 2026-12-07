@@ -54,6 +54,11 @@ async function run(fn, okMsg) {
 // ============================================================================
 const eur = (c) => `${(Number(c || 0) / 100).toFixed(2).replace('.', ',')} €`;
 let devState = null; let devOffset = 0;
+// Warum kein Akkustand? (Browser geben ihn nur über HTTPS, Safari/iOS nie)
+const batNote = (d) => (/iPhone|iPad|Macintosh.*Safari/.test(d.user_agent || '') && !/Chrome|CriOS|Edg/.test(d.user_agent || '') ? 'iOS/Safari meldet keinen Akku'
+  : d.battery_note === 'nohttps' ? 'nur über HTTPS'
+  : d.battery_note === 'unsupported' ? 'Browser kann es nicht'
+  : 'k. A.');
 function renderDevices() {
   const el = $('#devices'); if (!el || !devState) return;
   const now = Date.now() + devOffset;
@@ -64,7 +69,7 @@ function renderDevices() {
     const bat = d.battery === null ? null : Math.round(d.battery * 100);
     return `<article class="dev ${on ? 'is-on' : 'is-off'} ${bat !== null && bat < 20 && !d.charging ? 'is-low' : ''}">
       <header><i class="dev__dot"></i><b>${esc(d.name || label[d.mode] || 'Gerät')}</b><small>${label[d.mode] || esc(d.mode)}</small></header>
-      <p class="dev__bat">${bat === null ? '<span class="muted">Akku: k. A.</span>' : `<span class="bat"><i style="width:${bat}%"></i></span><b class="mono">${bat} %</b>${d.charging ? ' ⚡' : ''}`}</p>
+      <p class="dev__bat">${bat === null ? `<span class="muted" title="${esc(batNote(d))}">Akku: ${esc(batNote(d))}</span>` : `<span class="bat"><i style="width:${bat}%"></i></span><b class="mono">${bat} %</b>${d.charging ? ' ⚡' : ''}`}</p>
       <p class="dev__meta">${on ? 'online' : `offline seit ${ago(d.last_seen)}`}${d.last_action ? ` · Aktion ${ago(d.last_action)}` : ''}</p>
       ${on ? '' : `<button class="dev__x" data-forget="${esc(d.id)}" aria-label="Gerät ausblenden">×</button>`}
     </article>`;
