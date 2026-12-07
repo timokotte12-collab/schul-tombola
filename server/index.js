@@ -64,10 +64,12 @@ app.get('/login', page('login.html'));
 app.get('/display', page('display.html'));
 app.get('/live', page('live.html'));
 app.get('/verkauf', auth.requirePage('stand'), page('verkauf.html'));
+// Hinter Cloudflare/Nginx kommt die Anfrage als http an – öffentliches Schema aus dem Proxy-Header
+const proto = (req) => (String(req.get('x-forwarded-proto') || '').split(',')[0].trim() === 'https' ? 'https' : req.protocol);
 // A4-Schild mit lokal erzeugtem QR-Code auf /live (Server-URL aus dem Request)
 app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
   try {
-    const url = `${req.protocol}://${req.get('host')}/live`;
+    const url = `${proto(req)}://${req.get('host')}/live`;
     const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#16130E', light: '#FFFFFF' } });
     res.type('html').send(X.qrSignHtml(url, svg));
   } catch (e) { next(e); }
@@ -78,7 +80,7 @@ app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html
 // Team-Zugänge drucken: ?kind=list (Übersicht) | slips (Ausschneide-Zettel)
 app.get('/admin/team/print', auth.requirePage('admin'), async (req, res, next) => {
   try {
-    const url = `${req.protocol}://${req.get('host')}/login`;
+    const url = `${proto(req)}://${req.get('host')}/login`;
     const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#16130E', light: '#FFFFFF' } });
     const ids = String(req.query.ids || '').split(',').map(Number).filter(Boolean);
     const people = team.list(true).filter((p) => (ids.length ? ids.includes(p.id) : p.active));
