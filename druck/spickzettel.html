@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Spickzettel Helfer – Tombola</title>
+<style>
+@font-face { font-family: 'Bricolage'; src: url(../public/fonts/bricolage-grotesque-latin-standard-normal.woff2) format('woff2-variations'); font-weight: 200 800; font-stretch: 75% 100%; }
+@font-face { font-family: 'Ticket Mono'; src: url(../public/fonts/jetbrains-mono-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: 'Bricolage', system-ui, sans-serif; color: #16130E; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 8.6pt; line-height: 1.28; }
+.page { width: 210mm; height: 297mm; display: grid; grid-template-rows: 1fr 1fr; position: relative; }
+.cut { position: absolute; left: 0; right: 0; top: 148.5mm; border-top: 1px dashed #7A7264; }
+.cut span { position: absolute; left: 8mm; top: -3.2mm; background: #fff; padding: 0 1.5mm; font-size: 9pt; color: #7A7264; }
+.sheet { padding: 8mm 9mm 7mm; display: grid; grid-template-rows: auto 1fr auto; gap: 3.5mm; overflow: hidden; }
+header { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2.2px solid #16130E; padding-bottom: 2mm; }
+header .kicker { font-size: 6.8pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #4A443A; }
+header h1 { margin: .6mm 0 0; font-size: 21pt; font-stretch: 78%; font-weight: 800; line-height: 1; }
+header .dev { font: 800 8pt 'Ticket Mono', monospace; background: #16130E; color: #FFC531; padding: 1.4mm 2.6mm; border-radius: 2mm; white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; min-height: 0; }
+.col { display: grid; gap: 2.4mm; align-content: start; }
+h2 { margin: 0 0 .8mm; font-size: 7pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #4A443A; }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.3mm; counter-reset: s; }
+ol.steps li { display: grid; grid-template-columns: 5.2mm 1fr; gap: 1.8mm; align-items: start; counter-increment: s; }
+ol.steps li::before { content: counter(s); width: 5.2mm; height: 5.2mm; border-radius: 50%; background: #16130E; color: #FFC531; display: grid; place-items: center; font: 800 7pt 'Ticket Mono', monospace; }
+.res { display: grid; grid-template-columns: 21mm 1fr; gap: 2mm; align-items: start; padding: 1.5mm 2mm; border: 1.6px solid #16130E; border-radius: 2.4mm; }
+.res b.tag { display: block; text-align: center; font-size: 7pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 1mm .5mm; border-radius: 1.4mm; border: 1.4px solid #16130E; }
+.t-win { background: #FFC531; }
+.t-main { background: #C8203A; color: #fff; }
+.t-blank { background: #E7E0D1; }
+.t-rep { background: #FFE3CC; }
+.t-unk { background: #F9D5D9; }
+.res.alert { border-color: #C8203A; border-width: 2.2px; }
+.btn { display: inline-block; padding: 0 1.4mm; border: 1.2px solid #16130E; border-radius: 1.2mm; font-weight: 800; white-space: nowrap; background: #fff; font-size: 7.8pt; line-height: 1.45; }
+.btn--dark { background: #16130E; color: #FFC531; }
+.btn--red { background: #C8203A; color: #fff; border-color: #C8203A; }
+.btn--green { background: #1E9E4A; color: #fff; border-color: #1E9E4A; }
+.box { padding: 2mm 2.4mm; border-radius: 2.4mm; background: #F2EDE3; }
+.box--warn { background: #FFE0E5; border: 1.6px solid #C8203A; }
+.box p { margin: 0; }
+.box p + p { margin-top: 1mm; }
+p { margin: 0; }
+footer { display: flex; justify-content: space-between; gap: 4mm; padding-top: 2mm; border-top: 1.4px solid #CBC3B3; font-size: 7.3pt; font-weight: 700; color: #4A443A; }
+footer b { color: #16130E; }
+.mono { font-family: 'Ticket Mono', monospace; font-weight: 800; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ============== 1) PREIS-AUSGABE ============== -->
+  <section class="sheet">
+    <header>
+      <div><span class="kicker">Schultombola · Spickzettel</span><h1>Preis-Ausgabe</h1></div>
+      <span class="dev">iPad · Kasse 1–5</span>
+    </header>
+    <div class="cols">
+      <div class="col">
+        <div>
+          <h2>Start</h2>
+          <ol class="steps">
+            <li><span>Anmelden mit <b>Kürzel + PIN</b> (steht auf deinem Zettel).</span></li>
+            <li><span>Oben <span class="btn btn--dark">Kasse ?</span> tippen → deine Kassennummer wählen.</span></li>
+          </ol>
+        </div>
+        <div>
+          <h2>Jedes Los</h2>
+          <ol class="steps">
+            <li><span><b>Farbe</b> des Loses tippen.</span></li>
+            <li><span><b>Nummer</b> eintippen.</span></li>
+            <li><span><span class="btn btn--dark">Los prüfen</span> → Ergebnis rechts lesen.</span></li>
+          </ol>
+        </div>
+        <div class="box">
+          <p><b>Vertippt?</b> Im Ergebnis <span class="btn">Rückgängig</span> – oder 30 Sek. lang unten <span class="btn">Letzte Buchung rückgängig machen</span>.</p>
+          <p><b>Kunde holt später ab?</b> <span class="btn">Später abholen</span>. Steht dann rechts unter „Abholung offen“ – bei Abholung dort <b>✓</b> tippen.</p>
+        </div>
+        <div class="box box--warn">
+          <p><b>Preis fehlt oder kaputt?</b> Standleitung holen → <span class="btn">Preis tauschen (Notfall)</span> mit Admin-PIN.</p>
+        </div>
+      </div>
+      <div class="col">
+        <h2>Was das iPad anzeigt</h2>
+        <div class="res"><b class="tag t-win">Gewinn!</b><p><b>Zone + Preis-Tag</b> (z. B. K-04) ablesen, Preis holen, übergeben, dann <span class="btn btn--dark">Preis übergeben (Abhaken)</span>.</p></div>
+        <div class="res alert"><b class="tag t-main">Hauptpreis</b><p><b>Nicht selbst übergeben!</b> Standleitung holen – sie tippt <span class="btn btn--red">Standleitung freigeben</span> + Admin-PIN. Erst danach abhaken.</p></div>
+        <div class="res"><b class="tag t-blank">Niete</b><p><span class="btn btn--dark">Weiter</span>. Der Zähler oben zählt Nieten pro Kunde – bei <b>„Trostpreis fällig!“</b> einen Trostpreis geben. Nächster Kunde: <span class="btn">Neuer Kunde</span>.</p></div>
+        <div class="res"><b class="tag t-blank">🎡 Glücksrad</b><p>Nieten-Lose einsammeln. Genug zusammen (Zahl steht im Rad) → oben <span class="btn">🎡</span> → <span class="btn btn--dark">Drehen!</span></p></div>
+        <div class="res"><b class="tag t-rep">Schon eingelöst</b><p>Dieses Los gab es schon – <b>nichts ausgeben</b>. Uhrzeit steht dabei.</p></div>
+        <div class="res"><b class="tag t-unk">Los unbekannt</b><p>Farbe/Nummer falsch → prüfen und neu eingeben.</p></div>
+      </div>
+    </div>
+    <footer><span>Probleme? → <b>Standleitung</b> holen.</span><span>Kürzel &amp; PIN <b>nie weitergeben</b> – alles läuft auf deinen Namen.</span></footer>
+  </section>
+
+  <div class="cut" aria-hidden="true"><span>✂</span></div>
+
+  <!-- ============== 2) LOS-VERKAUF ============== -->
+  <section class="sheet">
+    <header>
+      <div><span class="kicker">Schultombola · Spickzettel</span><h1>Los-Verkauf</h1></div>
+      <span class="dev">Handy · Verkauf 1–9</span>
+    </header>
+    <div class="cols">
+      <div class="col">
+        <div>
+          <h2>Start</h2>
+          <ol class="steps">
+            <li><span>QR-Code auf deinem Zettel scannen → mit <b>Kürzel + PIN</b> anmelden.</span></li>
+            <li><span>Oben <span class="btn btn--dark">Kasse ?</span> tippen → <span class="btn">💶 Los-Verkauf</span>.</span></li>
+            <li><span>Deine <b>Verkaufs-Nummer</b> wählen. Tipp: Teilen → „Zum Home-Bildschirm“.</span></li>
+          </ol>
+        </div>
+        <div>
+          <h2>Jeder Verkauf</h2>
+          <ol class="steps">
+            <li><span><b>Paket tippen</b> – nochmal tippen = noch eins, rotes <b>–</b> = eins weniger. Oben stehen Lose + Betrag.</span></li>
+            <li><span><b>Geld nehmen und zählen.</b></span></li>
+            <li><span>Betrag tippen: <span class="btn">Passend</span> <span class="btn">5 €</span> <span class="btn">10 €</span> <span class="btn">20 €</span> <span class="btn">50 €</span> oder eintippen.</span></li>
+            <li><span><b>Rückgeld</b> steht im <span class="btn btn--green">grünen Feld</span> → herausgeben.</span></li>
+            <li><span><span class="btn btn--dark">Verkauf abschließen</span> → Lose abzählen und übergeben.</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="col">
+        <div class="box box--warn">
+          <p><b>Falsch gebucht?</b> Direkt nach dem Abschluss erscheint oben <b>10 Sekunden</b> ein roter Knopf <span class="btn btn--red">Letzten Verkauf stornieren</span>. Danach kann nur noch die <b>Standleitung</b> stornieren.</p>
+        </div>
+        <div>
+          <h2>Oben in der Leiste</h2>
+          <div class="box">
+            <p><b>Grüner Punkt</b> = verbunden. <b>Rot</b> = kein Netz → nicht verkaufen, WLAN prüfen, Standleitung fragen.</p>
+            <p><span class="btn">Leeren</span> = Warenkorb leeren (vor dem Abschluss).</p>
+            <p><b>Auge</b> = dein Kassensturz: so viel Geld muss in deiner Kasse sein.</p>
+          </div>
+        </div>
+        <div>
+          <h2>Gut zu wissen</h2>
+          <div class="box">
+            <p>Preise rechnet das System – <b>nie selbst Rabatt geben</b>.</p>
+            <p>Bei Schichtende: Auge antippen, Summe mit dem Geld vergleichen, Kasse an die Standleitung.</p>
+            <p>Handy nicht weitergeben – sonst bucht der Nächste auf deinen Namen. Erst abmelden.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer><span>Probleme? → <b>Standleitung</b> holen.</span><span>Kürzel &amp; PIN <b>nie weitergeben</b> – alles läuft auf deinen Namen.</span></footer>
+  </section>
+</div>
+</body>
+</html>
