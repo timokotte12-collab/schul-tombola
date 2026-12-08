@@ -202,3 +202,6 @@ html[data-view="phone"] .stand .bar__brand { display: none; }
 html[data-view="phone"] .stand .bar__tools { margin-left: 0; width: 100%; flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; }
 html[data-view="phone"] .stand .consol { padding: 2px 2px 2px 8px; gap: 4px; }
 html[data-view="phone"] .stand .consol .btn--sm { min-height: 36px; font-size: .78rem; }
+/* Schnellkasse */
+html[data-view="tablet"] body.is-quick .pos-packs { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html[data-view="tablet"] body.is-quick .qbtn b { font-size: 3rem; }

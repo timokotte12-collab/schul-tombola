@@ -27,6 +27,7 @@
       <span class="pos-dot" id="live" title="Verbindung"></span>
       <button class="pos-chip" id="deviceBtn">Verkauf ?</button>
       <span class="pos-spacer"></span>
+      <button class="pos-chip pos-chip--ghost" id="quickBtn" aria-pressed="false" title="Schnellkasse: nur Anzahl tippen">⚡ Schnell</button>
       <span data-viewmode></span>
       <button class="pos-icon" id="sumBtn" aria-label="Kassensturz anzeigen">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -34,8 +35,8 @@
       <button class="pos-chip pos-chip--ghost" id="clearBtn">Leeren</button>
     </div>
     <div class="pos-cart" aria-live="polite">
-      <div><b class="mono" id="cartCount">0</b><span>Lose</span></div>
-      <div class="pos-cart__sum"><b class="mono" id="cartSum">0,00 €</b><span>zu zahlen</span></div>
+      <div><b class="mono" id="cartCount">0</b><span id="cartLbl">Lose</span></div>
+      <div class="pos-cart__sum"><b class="mono" id="cartSum">0,00 €</b><span id="sumLbl">zu zahlen</span></div>
     </div>
     <button class="pos-void" id="voidBtn" hidden></button>
   </header>

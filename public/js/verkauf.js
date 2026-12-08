@@ -9,13 +9,47 @@ const state = {
   num: Number(localStorage.getItem('tombola.posNo')) || null,
   lastSale: null,
   busy: false,
+  quick: localStorage.getItem('tombola.quick') === '1',
 };
+const QUICK_MAX = 11; // 1–11 als Knöpfe, dazu "Andere"
+
+// Günstigste Kombination für n Lose (gleiche Logik wie Server) -> Preis in Cent oder null
+function priceFor(n) {
+  const best = [0];
+  for (let i = 1; i <= n; i++) {
+    let b = null;
+    for (const p of state.packages) if (i >= p.count && best[i - p.count] !== null && best[i - p.count] !== undefined) b = Math.min(b ?? Infinity, best[i - p.count] + p.price_cents);
+    best[i] = b;
+  }
+  return best[n];
+}
 const name = () => (state.num ? `Verkauf ${state.num}` : 'Verkauf');
 const total = () => [...state.cart].reduce((s, [count, qty]) => {
   const p = state.packages.find((x) => x.count === count); return p ? { t: s.t + count * qty, c: s.c + p.price_cents * qty } : s;
 }, { t: 0, c: 0 });
 
+function renderQuick() {
+  document.body.classList.toggle('is-quick', state.quick);
+  $('#quickBtn').setAttribute('aria-pressed', state.quick);
+  $('#quickBtn').classList.toggle('is-on', state.quick);
+  $('#cartLbl').textContent = state.quick ? 'Lose zuletzt' : 'Lose';
+  $('#sumLbl').textContent = state.quick ? 'kassieren' : 'zu zahlen';
+  if (!state.quick) return false;
+  const last = state.lastQuick;
+  $('#cartCount').textContent = last ? last.tickets : '–';
+  $('#cartSum').textContent = last ? eur(last.amount_cents) : '–';
+  const btns = Array.from({ length: QUICK_MAX }, (_, i) => i + 1).map((n) => {
+    const c = priceFor(n);
+    return `<button class="qbtn" data-qty="${n}" ${c === null ? 'disabled' : ''}><b class="mono">${n}</b><span class="mono">${c === null ? '–' : eur(c)}</span></button>`;
+  }).join('');
+  $('#packs').innerHTML = state.packages.length
+    ? `${btns}<button class="qbtn qbtn--other" data-qty="other"><b>Andere</b><span>Anzahl</span></button>`
+    : '<p class="pos-empty">Keine Pakete – im Admin unter „Los-Verkauf" anlegen.</p>';
+  return true;
+}
+
 function render() {
+  if (renderQuick()) return;
   const { t, c } = total();
   $('#cartCount').textContent = t;
   $('#cartSum').textContent = eur(c);
@@ -44,7 +78,46 @@ function setGiven(cents, fromInput = false) {
 
 function clearCart() { state.cart.clear(); setGiven(null); }
 
+async function quickSale(n) {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const r = await api('/api/sales', { method: 'POST', body: { tickets: n, deviceId: device.id, deviceName: name() } });
+    device.mark(); state.mine = r.mine; state.lastQuick = r.sale;
+    sound.play('win'); navigator.vibrate?.(30);
+    toast(`${r.sale.tickets} ${r.sale.tickets === 1 ? 'Los' : 'Lose'} · ${eur(r.sale.amount_cents)} kassieren`);
+    offerVoid(r.sale); render();
+  } catch (e) { sound.play('error'); toast(e.message, 'error', 5000); } finally { state.busy = false; }
+}
+
+function askOther() {
+  openSheet(`<h2>Wie viele Lose?</h2>
+    <input class="q-input mono" id="qOther" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="z. B. 25" aria-label="Anzahl Lose">
+    <p class="muted" id="qPrice">&nbsp;</p>
+    <button class="pos-go" id="qGo" disabled>Buchen</button>`, async (e) => {
+    if (!e.target.closest('#qGo')) return;
+    const n = Number($('#qOther').value); closeSheet(); await quickSale(n);
+  });
+  const inp = $('#qOther'); inp.focus();
+  inp.addEventListener('input', () => {
+    const n = Number(inp.value.replace(/\D/g, '')); const c = n > 0 && n <= 500 ? priceFor(n) : null;
+    $('#qPrice').textContent = n ? (c === null ? 'Lässt sich mit den Paketen nicht zusammenstellen' : `${n} Lose · ${eur(c)}`) : ' ';
+    $('#qGo').disabled = c === null; $('#qGo').textContent = c === null ? 'Buchen' : `Buchen · ${eur(c)}`;
+  });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('#qGo').disabled) $('#qGo').click(); });
+}
+
+$('#quickBtn').addEventListener('click', () => {
+  state.quick = !state.quick; localStorage.setItem('tombola.quick', state.quick ? '1' : '0');
+  clearCart(); sound.play('tap');
+});
+
 $('#packs').addEventListener('click', (e) => {
+  if (state.quick) {
+    const q = e.target.closest('[data-qty]'); if (!q || q.disabled) return;
+    if (q.dataset.qty === 'other') askOther(); else quickSale(Number(q.dataset.qty));
+    return;
+  }
   const minus = e.target.closest('[data-minus]');
   if (minus) {
     const k = Number(minus.dataset.minus); const q = (state.cart.get(k) || 0) - 1;

@@ -75,8 +75,33 @@ function setPackages(list) {
   return clean;
 }
 
+// Günstigste Paket-Kombination für genau n Lose (Schnellkasse). null = nicht darstellbar
+function bestCombo(n, pk = getPackages()) {
+  const best = [{ c: 0, k: 0, from: null }];
+  for (let i = 1; i <= n; i++) {
+    let b = null;
+    for (const p of pk) {
+      const prev = best[i - p.count];
+      if (i < p.count || !prev) continue;
+      const c = prev.c + p.price_cents; const k = prev.k + 1;
+      if (!b || c < b.c || (c === b.c && k < b.k)) b = { c, k, from: p };
+    }
+    best[i] = b;
+  }
+  if (!best[n]) return null;
+  const qty = new Map();
+  for (let i = n; i > 0; i -= best[i].from.count) qty.set(best[i].from.count, (qty.get(best[i].from.count) || 0) + 1);
+  return [...qty].map(([count, q]) => ({ count, qty: q }));
+}
+
 // Preise werden IMMER serverseitig aus den Paketen berechnet (Client schickt nur Mengen)
-function createSale({ items, given_cents: given, deviceId, deviceName }) {
+function createSale({ items, tickets: wanted, given_cents: given, deviceId, deviceName }) {
+  if (wanted !== undefined && wanted !== null && !items) {
+    const n = int(wanted, 'Anzahl Lose');
+    if (n < 1 || n > 500) throw new AppError('Anzahl Lose: 1–500');
+    items = bestCombo(n);
+    if (!items) throw new AppError(`${n} Lose lassen sich mit den Paketen nicht zusammenstellen`);
+  }
   if (!Array.isArray(items) || !items.length) throw new AppError('Warenkorb ist leer');
   const pk = getPackages();
   let tickets = 0; let amount = 0; const lines = [];
