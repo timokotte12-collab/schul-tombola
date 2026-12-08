@@ -316,14 +316,14 @@ html:has(.stand) { overscroll-behavior: none; }
 
 /* --- 30-Sekunden-Undo ------------------------------------------------------- */
 .undo-bar {
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 70;
-  width: min(720px, calc(100% - 32px)); border: 3px solid var(--ink); border-radius: 18px; overflow: hidden;
-  background: var(--paper); box-shadow: 6px 6px 0 var(--ink); animation: undo-in .35s var(--ease-spring);
+  /* sitzt unter der Kopfleiste (wie Storno im Verkauf) – verdeckt nie "Los prüfen" */
+  position: relative; flex: none; z-index: 5; margin: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  border: 3px solid var(--danger); border-radius: 14px; overflow: hidden; background: #FFE0E5; animation: undo-in .3s var(--ease-spring);
 }
 .undo-bar[hidden] { display: none; }
-@keyframes undo-in { from { transform: translateY(140%); } }
+@keyframes undo-in { from { opacity: 0; transform: translateY(-10px); } }
 .undo-bar__btn {
-  width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 18px; min-height: 72px;
+  width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px 16px; min-height: 52px;
   background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: var(--ink); touch-action: manipulation;
 }
 .undo-bar__btn svg { width: 32px; height: 32px; flex: none; color: var(--danger); }
