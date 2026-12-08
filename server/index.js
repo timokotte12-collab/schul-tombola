@@ -78,6 +78,7 @@ app.get('/stand', auth.requirePage('stand'), page('stand.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
 app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
 // Team-Zugänge drucken: ?kind=list (Übersicht) | slips (Ausschneide-Zettel)
+app.get('/admin/wins/print', auth.requirePage('admin'), (req, res) => res.set('Cache-Control', 'no-store').type('html').send(X.winListHtml()));
 app.get('/admin/team/print', auth.requirePage('admin'), async (req, res, next) => {
   try {
     const url = `${proto(req)}://${req.get('host')}/login`;

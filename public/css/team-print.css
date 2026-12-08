@@ -41,3 +41,20 @@ tr { break-inside: avoid; }
 .slip__foot em { display: block; margin-top: 1mm; font-style: normal; color: #4A443A; }
 @media print { .slips { margin: 0; } .slip:nth-child(12n) { break-after: page; } }
 @media screen { body.tp--slips { padding: 10mm 0; background: #F2EDE3; } .slips { background: #fff; } }
+
+/* Gewinnliste */
+.wins__sum { text-align: right; font-size: 10pt; line-height: 1.5; }
+.wins__sum b { font-size: 14pt; }
+.wins__group { break-inside: auto; margin-top: 5mm; }
+.wins__group h2 { display: flex; align-items: center; gap: 2.5mm; font-size: 15pt; margin: 0 0 1.5mm; break-after: avoid; }
+.wins__group h2 i { width: 5mm; height: 5mm; border-radius: 50%; border: 1.5px solid #16130E; }
+.wins__group h2 small { font-size: 9pt; color: #4A443A; font-weight: 700; }
+table.wins { font-size: 9.5pt; }
+table.wins td { padding: 1.6mm 2mm; }
+table.wins tr { break-inside: avoid; }
+.wins .ck { width: 9mm; text-align: center; }
+.wins .box { display: inline-grid; place-items: center; width: 5mm; height: 5mm; border: 1.6px solid #16130E; border-radius: 1mm; font-weight: 800; }
+.wins td.mono { font-size: 11pt; }
+.wins tr.is-done td { color: #8a8274; }
+.wins tr.is-main td { background: #FFE0E5; }
+.wins .main { font-size: 7pt; color: #C8203A; letter-spacing: .06em; }

@@ -169,6 +169,7 @@ async function renderDashboard() {
       <div><p class="kicker">01 · Live</p><h1>Übersicht</h1></div>
       <div class="actions">
         <a class="btn btn--sm" href="/api/admin/export/tickets" download>CSV Lose</a>
+        <a class="btn btn--sm" href="/admin/wins/print?print=1" target="_blank" rel="noopener">PDF Gewinnliste</a>
         <a class="btn btn--sm" href="/api/admin/export/prizes" download>CSV Preise</a>
         <a class="btn btn--sm" href="/api/admin/export/log" download>CSV Protokoll</a>
         <a class="btn btn--sm btn--gold" href="/admin/report?print=1" target="_blank" rel="noopener">Abschlussbericht erstellen (PDF)</a>

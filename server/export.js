@@ -194,4 +194,32 @@ function teamPrintHtml(kind, people, url, qrSvg) {
 </main>${foot}`;
 }
 
-module.exports = { qrSignHtml, teamPrintHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };
+
+// Papier-Notfallliste: jedes Gewinn-Los mit Preis und Kästchen zum Abhaken
+function winListHtml() {
+  const name = getSetting('event_name', 'Tombola');
+  const now = new Date().toLocaleString('de-DE', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' });
+  const rows = db.prepare(`
+    SELECT c.name color, c.hex, t.number, t.status, p.title, p.tag, p.location, k.requires_check is_main
+    FROM tickets t JOIN colors c ON c.id = t.color_id JOIN prizes p ON p.id = t.prize_id LEFT JOIN categories k ON k.id = p.category_id
+    ORDER BY c.sort_order, t.number`).all();
+  const counts = db.prepare(`SELECT COUNT(*) n, SUM(prize_id IS NULL) blank FROM tickets`).get();
+  const st = (r) => (r.status === 'issued' ? 'ausgegeben' : r.status === 'redeemed' ? 'eingelöst' : '');
+  const groups = new Map();
+  for (const r of rows) { if (!groups.has(r.color)) groups.set(r.color, { hex: r.hex, rows: [] }); groups.get(r.color).rows.push(r); }
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Gewinnliste – ${esc(name)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/team-print.css"></head><body class="tp tp--wins">
+<button id="printBtn" class="noprint">Drucken / Als PDF speichern</button>
+<main class="sheet">
+  <header class="sheet__head"><div><p class="kicker">${esc(name)} · Stand ${esc(now)}</p><h1>Gewinnliste</h1>
+  <p>Notfall-Liste, falls das System ausfällt: Los suchen, Preis ausgeben, Kästchen abhaken. Alle Lose, die hier <b>nicht</b> stehen, sind Nieten.</p></div>
+  <p class="wins__sum"><b class="mono">${rows.length}</b> Gewinn-Lose<br><b class="mono">${counts.blank || 0}</b> Nieten<br>${rows.filter((r) => r.status !== 'open').length} schon eingelöst</p></header>
+  ${rows.length ? '' : '<p class="tp__empty">Noch keine Preise fest zugewiesen (Verteilung im Admin).</p>'}
+  ${[...groups].map(([color, g]) => `<section class="wins__group"><h2><i style="background:${esc(g.hex || '#ccc')}"></i>${esc(color)} <small>${g.rows.length} Gewinne</small></h2>
+  <table class="wins"><thead><tr><th class="ck">✓</th><th>Los</th><th>Preis</th><th>Tag</th><th>Zone</th><th>Status</th></tr></thead><tbody>
+  ${g.rows.map((r) => `<tr class="${r.status !== 'open' ? 'is-done' : ''}${r.is_main ? ' is-main' : ''}"><td class="ck"><span class="box">${r.status === 'issued' ? '✓' : ''}</span></td><td class="mono">${esc(r.number)}</td><td>${esc(r.title)}${r.is_main ? ' <b class="main">HAUPTPREIS</b>' : ''}</td><td class="mono">${esc(r.tag || '')}</td><td>${esc(r.location || '')}</td><td>${st(r)}</td></tr>`).join('')}
+  </tbody></table></section>`).join('')}
+</main><script src="/js/report.js"></script></body></html>`;
+}
+
+module.exports = { winListHtml, qrSignHtml, teamPrintHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };
