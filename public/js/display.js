@@ -45,6 +45,7 @@ function renderState(s) {
   requestAnimationFrame(autoScroll);
   renderSpot(true);
   renderTicker(s);
+  applyBeamer(s.beamer);
 }
 
 // Großer Hauptpreis im Rampenlicht – wechselt automatisch
@@ -144,20 +145,38 @@ function wheelSvg(segs) {
       <text x="100" y="22" transform="rotate(${i * a + a / 2} 100 100)" text-anchor="middle" font-size="${n > 8 ? 8 : 10}" font-weight="800" fill="${onDark(sg.color) ? '#fff' : '#0E1440'}">${esc(sg.label.length > 14 ? sg.label.slice(0, 13) + '…' : sg.label)}</text>`;
   }).join('')}<circle cx="100" cy="100" r="16" fill="#0E1440"/><circle cx="100" cy="100" r="8" fill="#FFD23F"/></svg>`;
 }
-// Alle 35 s: Glücksrad-Werbung über den ganzen Bildschirm (12 s) – Nieten aufheben!
-const NAG_EVERY = 35000; const NAG_MS = 12000;
-function nag() {
-  if (showing || !lastState?.wheel?.segments?.length) return;
-  const n = lastState.wheel.blanksPerSpin;
-  const el = $('#nag');
-  el.innerHTML = `<div class="nag__rays"></div><div class="nag__wheel">${wheelSvg(lastState.wheel.segments)}</div>
-    <div class="nag__copy"><p class="nag__big"><span class="mono">${n}</span>&nbsp;Nieten<br>=&nbsp;1×&nbsp;Glücksrad</p>
-    <p class="nag__small">Wirf deine Nieten nicht weg! Sammeln, am Stand abgeben, drehen, gewinnen.</p></div>`;
-  el.hidden = false; el.classList.remove('is-out');
-  setTimeout(() => { el.classList.add('is-out'); setTimeout(() => { el.hidden = true; el.innerHTML = ''; }, 600); }, NAG_MS);
+// Glücksrad-Werbung über den ganzen Bildschirm – im Admin steuerbar (Beamer-Steuerung)
+let beamer = { mode: null, show: {} }; // erster applyBeamer() startet den Takt
+let nagTimer = null; let nagHide = null;
+function nagHtml() {
+  const w = lastState?.wheel || { blanksPerSpin: 10, segments: [] };
+  return `<div class="nag__rays"></div><div class="nag__wheel">${wheelSvg(w.segments)}</div>
+    <div class="nag__copy"><p class="nag__big"><span class="mono">${w.blanksPerSpin}</span>&nbsp;Nieten<br>=&nbsp;1×&nbsp;Glücksrad</p>
+    ${beamer.text ? `<p class="nag__small">${esc(beamer.text)}</p>` : ''}</div>`;
 }
-setInterval(nag, NAG_EVERY);
-setTimeout(nag, 6000);
+function showNag(ms) {
+  if (showing) return;
+  const el = $('#nag');
+  clearTimeout(nagHide);
+  el.innerHTML = nagHtml(); el.hidden = false; el.classList.remove('is-out');
+  if (ms) nagHide = setTimeout(hideNag, ms);
+}
+function hideNag() {
+  const el = $('#nag'); if (el.hidden) return;
+  el.classList.add('is-out'); setTimeout(() => { if (el.classList.contains('is-out')) { el.hidden = true; el.innerHTML = ''; } }, 600);
+}
+function applyBeamer(b) {
+  if (!b) return;
+  const changedKey = JSON.stringify([b.promo, b.every, b.dur, b.mode]) !== JSON.stringify([beamer.promo, beamer.every, beamer.dur, beamer.mode]);
+  beamer = b;
+  for (const k of ['spot', 'counter', 'recent', 'strip', 'ticker']) document.body.classList.toggle(`hide-${k}`, b.show?.[k] === false);
+  if (!changedKey && !$('#nag').hidden && b.mode === 'wheel') { $('#nag').innerHTML = nagHtml(); return; }
+  if (!changedKey) return;
+  clearInterval(nagTimer); clearTimeout(nagHide);
+  if (b.mode === 'wheel') { showNag(0); return; }
+  hideNag();
+  if (b.promo) { nagTimer = setInterval(() => showNag(b.dur * 1000), b.every * 1000); setTimeout(() => showNag(b.dur * 1000), 4000); }
+}
 
 // Jemand hat am Stand gedreht -> kurz groß zeigen
 function showSpin(r) {
@@ -247,5 +266,7 @@ live('public', {
   main_win: enqueue,
   sound: playBoard,
   rush: renderRush,
+  beamer: applyBeamer,
+  promo_now: () => showNag((beamer.dur || 12) * 1000),
   wheel_spin: (r) => setTimeout(() => showSpin(r), 4200),
 }, $('#live'));

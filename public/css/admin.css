@@ -246,3 +246,12 @@ td.num, th.num { text-align: right; font-family: var(--f-mono); }
 .team-row-acts { white-space: nowrap; text-align: right; }
 .team-row-acts .btn { margin-left: 4px; }
 .team-add { margin-top: 16px; }
+
+/* Beamer-Steuerung */
+.beamer-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.beamer-form fieldset { border: 2px solid var(--line, #CBC3B3); border-radius: 14px; padding: 12px 14px; margin: 0; display: grid; gap: 8px; align-content: start; }
+.beamer-form legend { font-weight: 800; padding: 0 6px; }
+.beamer-form label:not(.field) { display: flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
+.beamer-form input[type=checkbox], .beamer-form input[type=radio] { width: 20px; height: 20px; accent-color: var(--ink); }
+.beamer-form > .row { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+.beamer-form fieldset .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

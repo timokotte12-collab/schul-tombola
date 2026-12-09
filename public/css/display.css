@@ -271,7 +271,7 @@
 .nag__small { font-size: clamp(1.2rem, 2.4vw, 3.4rem); font-weight: 800; line-height: 1.1; max-width: 22ch; }
 
 /* Ergebnis vom Stand */
-.spun { position: fixed; right: 2.6vw; top: 9vw; z-index: 92; padding: 1.4vw 2.4vw; border-radius: 1.4vw; background: var(--cream); color: var(--ink-blue); border: .4vw solid var(--ink-blue); box-shadow: .8vw .8vw 0 var(--c); animation: spun-in .6s var(--ease-spring); max-width: 40vw; }
+.spun { position: fixed; right: 2.6vw; top: 9vw; z-index: 97; padding: 1.4vw 2.4vw; border-radius: 1.4vw; background: var(--cream); color: var(--ink-blue); border: .4vw solid var(--ink-blue); box-shadow: .8vw .8vw 0 var(--c); animation: spun-in .6s var(--ease-spring); max-width: 40vw; }
 .spun[hidden] { display: none; }
 .spun.is-out { animation: nag-out .5s var(--ease-out) forwards; }
 @keyframes spun-in { from { transform: translateX(60vw) rotate(8deg); } }
@@ -288,3 +288,14 @@
 @media (prefers-reduced-motion: reduce) {
   .nag, .nag__rays, .nag__wheel, .spun { animation: none; }
 }
+
+/* Beamer-Steuerung: Bereiche ausblenden */
+.hide-ticker .d-foot, .hide-recent .recent, .hide-counter .counter { display: none; }
+.hide-strip .strip { display: none; }
+.hide-strip .d-main { grid-template-areas: "spot side"; grid-template-rows: minmax(0, 1fr); }
+.hide-spot .spot { display: none; }
+.hide-spot .d-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "side" "strip"; }
+.hide-spot.hide-strip .d-main { grid-template-areas: "side"; }
+.hide-recent.hide-counter .d-side { display: none; }
+.hide-recent.hide-counter .d-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spot" "strip"; }
+.hide-recent.hide-counter.hide-strip .d-main { grid-template-areas: "spot"; }

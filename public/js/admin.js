@@ -210,6 +210,7 @@ async function renderDashboard() {
         </form>
         ${s.rush.enabled ? `<p class="rush-preview">${esc(s.rush.text)}</p>` : ''}
       </section>
+      <section class="card beamer-card" id="beamerCard" style="grid-column:1/-1"><h2>Beamer-Steuerung</h2><p class="muted">Lädt …</p></section>
       <section class="card" id="salesCard"><h2>Los-Verkauf</h2><p class="muted">Lädt …</p></section>
       <section class="card">
         <h2>Einlösungen pro Kasse</h2><p class="muted">Eingelöst · Gewinne · ausgegeben</p>
@@ -250,7 +251,7 @@ async function renderDashboard() {
     </div>`;
 }
 
-async function afterDashboard() { renderDevices(); loadDevices().catch(() => {}); loadSales().catch(() => {}); }
+async function afterDashboard() { loadBeamerCard().catch(() => {}); renderDevices(); loadDevices().catch(() => {}); loadSales().catch(() => {}); }
 
 $('#tab-dashboard').addEventListener('click', async (e) => {
   const sb = e.target.closest('[data-sound]');
@@ -274,6 +275,50 @@ $('#tab-dashboard').addEventListener('submit', async (e) => {
   if (e.target.id !== 'rushForm') return;
   e.preventDefault();
   if (await run(() => api('/api/admin/rush', { method: 'PUT', body: { text: e.target.text.value } }), 'Banner-Text gespeichert')) renderDashboard();
+});
+
+// --- Beamer-Steuerung ------------------------------------------------------------------
+const BEAMER_PARTS = [['spot', 'Hauptpreis groß (Rampenlicht)'], ['counter', 'Zähler „Noch im Lostopf“'], ['recent', 'Zuletzt gewonnen'], ['strip', 'Leiste aller Hauptpreise'], ['ticker', 'Laufband unten']];
+async function loadBeamerCard() {
+  const b = await api('/api/admin/beamer');
+  const el = $('#beamerCard'); if (!el) return;
+  el.innerHTML = `<div class="rush-card__head"><div><h2>Beamer-Steuerung</h2><p class="muted">Was auf dem Beamer läuft. Änderungen wirken sofort.</p></div>
+      <a class="btn btn--sm" href="/display" target="_blank" rel="noopener">Beamer öffnen</a></div>
+    <form id="beamerForm" class="beamer-form">
+      <fieldset class="beamer-mode"><legend>Anzeige</legend>
+        <label><input type="radio" name="mode" value="normal" ${b.mode !== 'wheel' ? 'checked' : ''}> Normal (Preise + Glücksrad-Werbung im Wechsel)</label>
+        <label><input type="radio" name="mode" value="wheel" ${b.mode === 'wheel' ? 'checked' : ''}> Nur Glücksrad (dauerhaft, ganzer Bildschirm)</label>
+      </fieldset>
+      <fieldset><legend>Glücksrad-Werbung im Normal-Modus</legend>
+        <label class="check"><input type="checkbox" name="promo" ${b.promo ? 'checked' : ''}> eingeschaltet</label>
+        <div class="row">
+          <label class="field"><span>Alle … Sekunden</span><input class="input" type="number" name="every" min="15" max="600" value="${b.every}"></label>
+          <label class="field"><span>Dauer (Sekunden)</span><input class="input" type="number" name="dur" min="4" max="60" value="${b.dur}"></label>
+        </div>
+        <label class="field"><span>Text unter „Nieten = Glücksrad“</span><input class="input" name="text" maxlength="160" value="${esc(b.text)}"></label>
+      </fieldset>
+      <fieldset><legend>Sichtbare Bereiche</legend>
+        ${BEAMER_PARTS.map(([k, l]) => `<label class="check"><input type="checkbox" name="show_${k}" ${b.show[k] ? 'checked' : ''}> ${l}</label>`).join('')}
+      </fieldset>
+      <div class="row"><button class="btn">Speichern</button><button type="button" class="btn btn--gold" id="promoNow">🎡 Glücksrad jetzt zeigen</button></div>
+    </form>`;
+}
+function beamerBody(f) {
+  return { mode: f.mode.value, promo: f.promo.checked, every: f.every.value, dur: f.dur.value, text: f.text.value,
+    show: Object.fromEntries(BEAMER_PARTS.map(([k]) => [k, f[`show_${k}`].checked])) };
+}
+$('#tab-dashboard').addEventListener('change', async (e) => {
+  const f = e.target.closest('#beamerForm'); if (!f || e.target.type === 'number' || e.target.name === 'text') return;
+  await run(() => api('/api/admin/beamer', { method: 'PUT', body: beamerBody(f) }), 'Beamer aktualisiert');
+});
+$('#tab-dashboard').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'beamerForm') return;
+  e.preventDefault();
+  if (await run(() => api('/api/admin/beamer', { method: 'PUT', body: beamerBody(e.target) }), 'Beamer gespeichert')) loadBeamerCard();
+});
+$('#tab-dashboard').addEventListener('click', async (e) => {
+  if (e.target.id !== 'promoNow') return;
+  await run(() => api('/api/admin/beamer/promo', { method: 'POST' }), 'Glücksrad läuft jetzt auf dem Beamer');
 });
 
 // ============================================================================
@@ -938,7 +983,7 @@ $('#logoutBtn').addEventListener('click', logout);
     sales: (x) => { renderSales(x); if (current === 'sales' && !$('#confirmDlg').open) renderSalesTab(); },
     stats: () => {
       // Nur passive Ansichten automatisch neu zeichnen (keine offenen Formulare überschreiben)
-      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm')) renderDashboard().then(afterDashboard);
+      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm, #beamerForm')) renderDashboard().then(afterDashboard);
       if (current === 'prizes' && !$('#prizeDlg').open) renderPrizes();
     },
   }, $('#live'));
