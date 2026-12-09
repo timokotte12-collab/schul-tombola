@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1F3B31">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <title>Losraum · Tombola</title>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/losraum.css">
+</head>
+<body class="lr">
+  <header class="lr-head">
+    <div>
+      <p class="lr-event"><span class="live" id="live">Live</span> <span id="eventName">Tombola</span></p>
+      <h1>Losraum</h1>
+    </div>
+    <div class="lr-head__right">
+      <button class="btn btn--sm lr-sound" id="soundBtn" type="button" aria-pressed="false">Ton aus</button>
+      <time class="lr-clock mono" id="clock">--:--</time>
+    </div>
+  </header>
+
+  <main class="lr-main">
+    <section class="lr-queue" aria-labelledby="qTitle">
+      <h2 id="qTitle">Jetzt holen <span class="lr-count mono" id="qCount">0</span></h2>
+      <ol class="lr-list" id="queue" aria-live="polite"></ol>
+    </section>
+
+    <aside class="lr-side">
+      <section class="lr-box">
+        <h2>Heute</h2>
+        <dl class="lr-kpis" id="kpis"></dl>
+      </section>
+      <section class="lr-box">
+        <h2>Noch im Topf</h2>
+        <ul class="lr-stock" id="stock"></ul>
+      </section>
+      <section class="lr-box lr-box--feed">
+        <h2>Zuletzt am Stand</h2>
+        <ul class="lr-feed" id="feed"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/losraum.js"></script>
+</body>
+</html>

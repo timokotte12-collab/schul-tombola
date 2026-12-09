@@ -76,6 +76,7 @@ app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
   } catch (e) { next(e); }
 });
 app.get('/stand', auth.requirePage('stand'), page('stand.html'));
+app.get('/losraum', auth.requirePage('stand'), page('losraum.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
 app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
 // Team-Zugänge drucken: ?kind=list (Übersicht) | slips (Ausschneide-Zettel)

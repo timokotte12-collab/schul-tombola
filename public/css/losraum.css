@@ -1,0 +1,63 @@
+/* ==========================================================================
+   Losraum-Dashboard: läuft dauerhaft auf einem Bildschirm im Preislager.
+   Lesbar aus 3 m, flach, keine Dauer-Animationen.
+   ========================================================================== */
+html { background: var(--paper); }
+.lr { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; font-size: clamp(16px, 1.1vw, 22px); }
+
+.lr-head {
+  display: flex; align-items: end; justify-content: space-between; gap: 1rem;
+  padding: 1rem 1.5rem .9rem; background: var(--board); color: var(--chalk); border-bottom: 8px solid #6E4B2E;
+}
+.lr-event { display: flex; gap: .6rem; align-items: center; color: var(--chalk-2); font-weight: 700; font-size: .9rem; }
+.lr-head h1 { font-size: clamp(2.2rem, 4vw, 4rem); line-height: .9; letter-spacing: -.03em; color: var(--chalk); }
+.lr-head__right { display: flex; align-items: center; gap: 1rem; }
+.lr-clock { font-size: clamp(2rem, 3.6vw, 3.6rem); font-weight: 800; letter-spacing: -.04em; color: var(--gold); }
+.lr-sound { --bg: var(--board); --fg: var(--chalk); --bd: var(--board-line); }
+.lr-sound[aria-pressed="true"] { --bg: var(--gold); --fg: var(--ink); --bd: var(--gold-deep); }
+
+.lr-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 1.5rem 1.5rem; min-height: 0; }
+@media (min-width: 1000px) { .lr-main { grid-template-columns: minmax(0, 1fr) minmax(300px, 28%); } }
+
+.lr-queue h2, .lr-box h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.35rem; margin-bottom: .7rem; }
+.lr-count { min-width: 1.8em; padding: .05em .4em; border-radius: var(--r-sm); background: var(--ink); color: var(--gold); text-align: center; font-size: 1.1rem; }
+
+.lr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.lr-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem;
+  padding: .8rem 1rem .8rem 0; background: var(--paper-3); border: var(--bw) solid var(--line); border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.lr-item__tk { align-self: stretch; display: grid; place-content: center; min-width: 6.2em; padding: 0 .8rem; background: var(--c); color: var(--on); text-align: center; }
+.lr-item__tk small { font-weight: 700; font-size: .85rem; }
+.lr-item__tk b { font-family: var(--f-mono); font-size: 2rem; line-height: 1; letter-spacing: -.04em; }
+.lr-item__what { min-width: 0; }
+.lr-item__title { font-size: 1.45rem; font-weight: 800; font-stretch: 80%; line-height: 1.05; overflow-wrap: anywhere; }
+.lr-item__tag { display: inline-block; margin-right: .4rem; padding: 0 .35em; border: 1.5px solid var(--ink); border-radius: var(--r-sm); font-family: var(--f-mono); font-size: .95em; }
+.lr-item__where { margin-top: .3rem; font-size: 1.15rem; font-weight: 700; color: var(--ink-2); }
+.lr-item__where b { color: var(--ink); background: var(--gold-2); padding: 0 .3em; border-radius: 3px; }
+.lr-item__age { text-align: right; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.lr-item__age b { display: block; font-family: var(--f-mono); font-size: 1.6rem; color: var(--ink); }
+.lr-item.is-main { border: 3px solid var(--danger); }
+.lr-item.is-main .lr-item__title::after { content: 'Hauptpreis'; margin-left: .5rem; padding: .1em .4em; border-radius: var(--r-sm); background: var(--danger); color: #fff; font-size: .8rem; font-stretch: 100%; vertical-align: middle; }
+.lr-item.is-late .lr-item__age b { color: var(--danger); }
+.lr-item.is-new { animation: lr-new 1.6s ease-out; }
+@keyframes lr-new { 0%, 40% { background: var(--gold); } }
+.lr-empty { padding: 2.5rem 1rem; border: 2px dashed var(--line-2); border-radius: var(--r-lg); text-align: center; font-size: 1.4rem; font-weight: 700; color: var(--ink-2); }
+
+.lr-side { display: grid; gap: 1rem; align-content: start; }
+.lr-box { padding: 1rem 1.1rem; background: var(--paper-3); border: var(--bw) solid var(--line); border-radius: var(--r-lg); }
+.lr-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0; }
+.lr-kpis div { padding: .5rem .6rem; border-radius: var(--r); background: var(--paper); }
+.lr-kpis dt { font-size: .85rem; font-weight: 700; color: var(--ink-2); }
+.lr-kpis dd { margin: 0; font-family: var(--f-mono); font-size: 1.8rem; font-weight: 800; letter-spacing: -.04em; }
+.lr-kpis .is-hot { background: var(--gold); }
+
+.lr-stock, .lr-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.lr-stock li { display: flex; justify-content: space-between; gap: .5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); font-weight: 700; }
+.lr-stock b { font-family: var(--f-mono); }
+.lr-feed li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: center; font-size: .92rem; }
+.lr-feed li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lr-feed small { color: var(--ink-3); font-family: var(--f-mono); }
+.lr-feed .is-win { font-weight: 800; }
+@media (max-width: 999px) { .lr-box--feed { display: none; } }
