@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Schul-Tombola · Design-System „Abendprogramm“
-   Eine Marke für alles: Nachtblau als Rahmen (Kopfleisten, Navigation,
-   Hauptaktion), helles Los-Papier als Arbeitsfläche, Glühbirnen-Gold für
-   das, was zählt (Gewinn, Summe, Auswahl). Das Los mit Perforation ist das
-   wiedererkennbare Bauteil. Bewegung antwortet nur auf Eingaben.
+   Schul-Tombola · Design „Tafel & Losrolle“
+   Herkunft statt Effekt: Schultafel-Grün als Rahmen, Kreideschrift darauf,
+   weißes Papier als Arbeitsfläche, Losrollen-Farben als einzige bunte Flächen.
+   Flach gedruckt: Linien statt Schatten, kleine Radien wie gestanzt,
+   kein Glanz, keine Unschärfe. Bewegung nur als Antwort auf einen Tipp.
    ========================================================================== */
 
 @font-face {
@@ -23,52 +23,48 @@
 @font-face { font-family: 'Ticket Mono'; src: url(/fonts/jetbrains-mono-latin-800-normal.woff2) format('woff2'); font-weight: 800; font-display: swap; }
 
 :root {
-  /* Fläche */
-  --paper: #EDEFF6;          /* Arbeitsfläche */
-  --paper-2: #E1E4EF;        /* vertieft: Funktionstasten, Hover */
+  /* Tafel */
+  --board: #1F3B31;
+  --board-2: #29493D;
+  --board-line: #4A6B5E;
+  --chalk: #F2F1EA;
+  --chalk-2: #B9C8C0;
+  /* Papier */
+  --paper: #ECEFEA;          /* Grund der Arbeitsflächen */
+  --paper-2: #DFE4DD;        /* Funktionstasten, Hover */
   --paper-3: #FFFFFF;        /* Karten, Felder */
-  --line: #D3D7E6;           /* Haarlinien */
-  --line-2: #B9BED6;
+  --line: #CCD3CB;
+  --line-2: #A9B3AA;
   /* Tinte */
-  --ink: #0E1440;            /* Nachtblau = Text + Marke */
-  --ink-2: #4A5080;
-  --ink-3: #7C82A8;
-  --night: #0B1038;          /* tiefste Fläche */
-  --night-2: #151C5E;
-  --night-3: #2A3384;
-  /* Akzente */
-  --gold: #FFD23F;
-  --gold-2: #FFE89A;
-  --gold-deep: #E0A800;
-  --pink: #FF4F8B;
-  --mint: #2FD3A7;
-  --warn: #FF8A1F;
-  --danger: #D7263D;
-  --ok: #0F8A5A;
-  --blank: #C9CDDF;
-  --gold-leaf: linear-gradient(176deg, #FFF3C4 0%, #FFD23F 38%, #F2A900 62%, #FFE27A 100%);
+  --ink: #18231E;
+  --ink-2: #4B5A52;
+  --ink-3: #7B8981;
+  /* Signale */
+  --gold: #FFD43B;           /* Signalgelb: Gewinn, Auswahl, Summe */
+  --gold-2: #FFE98A;
+  --gold-deep: #D9A800;
+  --red: #E03A2F;            /* Losrot: Nummern-Aufdruck, Warnung */
+  --warn: #F08A24;
+  --danger: #C62828;
+  --ok: #1D8A4E;
+  --blank: #C9D0C8;
 
   --f-sans: 'Bricolage', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
   --f-mono: 'Ticket Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-  /* Form */
   --bw: 1.5px;
-  --r-sm: 10px;
-  --r: 14px;
-  --r-lg: 20px;
-  --r-xl: 28px;
-  /* Tiefe: zwei Ebenen, weich und blau getönt (keine harten Versätze mehr) */
-  --hard: 0 1px 0 rgb(255 255 255 / .7) inset, 0 1px 2px rgb(14 20 64 / .08), 0 6px 16px -6px rgb(14 20 64 / .18);
-  --hard-lg: 0 1px 2px rgb(14 20 64 / .06), 0 24px 48px -16px rgb(14 20 64 / .28);
-  --ring: 0 0 0 3px var(--paper-3), 0 0 0 6px var(--gold);
+  --r-sm: 4px;
+  --r: 6px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  /* Ältere Namen bleiben gültig, zeigen aber keinen Schatten mehr */
+  --hard: none;
+  --hard-lg: none;
 
-  /* Bewegung */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
-  --t-press: 140ms;
-  --t-ui: 220ms;
+  --ease-spring: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -78,122 +74,102 @@ button, a, label, summary { touch-action: manipulation; }
 .input, select.input, textarea.input { font-size: max(16px, 1em); }
 body {
   margin: 0; min-height: 100dvh;
-  font-family: var(--f-sans); font-size: 17px; line-height: 1.45; font-stretch: 96%;
+  font-family: var(--f-sans); font-size: 17px; line-height: 1.45;
   color: var(--ink); background: var(--paper);
-  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  font-feature-settings: 'ss01';
 }
 img { max-width: 100%; display: block; }
 button, input, select, textarea { font: inherit; color: inherit; }
-/* Überschriften: schmal geschnitten, Laufweite je Größe enger */
-h1, h2, h3 { margin: 0; line-height: 1.02; font-stretch: 76%; font-weight: 800; letter-spacing: -.012em; text-wrap: balance; }
+h1, h2, h3 { margin: 0; line-height: 1; font-stretch: 75%; font-weight: 800; letter-spacing: -.01em; }
 h1 { letter-spacing: -.02em; }
 p { margin: 0; }
-.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.kicker { font-size: .86rem; font-weight: 700; letter-spacing: .005em; color: var(--ink-2); }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.kicker { font-size: .88rem; font-weight: 700; color: var(--ink-2); }
 .muted { color: var(--ink-2); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-::selection { background: var(--gold-2); color: var(--ink); }
+::selection { background: var(--gold); color: var(--ink); }
 
-:focus-visible { outline: 3px solid var(--gold-deep); outline-offset: 3px; border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--gold-deep); outline-offset: 2px; }
 
-/* --- Buttons ---------------------------------------------------------------
-   Eine Familie: Fläche hell, Hauptaktion Nachtblau, Gold für Belohnung.
-   Antwort auf Druck sofort (pointer-down), Hover nur mit Maus. */
+/* --- Buttons: flach, Kante unten wie eine Taste, beim Drücken geht sie runter --- */
 .btn {
   --bg: var(--paper-3); --fg: var(--ink); --bd: var(--line-2);
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5em;
-  min-height: 48px; padding: .55em 1.1em;
-  background: var(--bg); color: var(--fg); border: var(--bw) solid var(--bd); border-radius: var(--r);
-  font-weight: 700; font-stretch: 88%; letter-spacing: .005em; cursor: pointer; text-decoration: none;
-  box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 1px 2px rgb(14 20 64 / .08);
-  transition: transform var(--t-press) var(--ease-out), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+  min-height: 48px; padding: .5em 1.1em;
+  background: var(--bg); color: var(--fg);
+  border: var(--bw) solid var(--bd); border-bottom-width: 3px; border-radius: var(--r);
+  font-weight: 700; cursor: pointer; text-decoration: none; line-height: 1.15;
+  transition: transform 90ms ease-out, background-color 120ms ease, border-color 120ms ease;
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
-@media (hover: hover) and (pointer: fine) {
-  .btn:hover { background: color-mix(in srgb, var(--bg) 92%, var(--ink)); border-color: color-mix(in srgb, var(--bd) 70%, var(--ink)); }
-}
-.btn:active { transform: scale(.97); }
-.btn[disabled] { opacity: .42; pointer-events: none; }
-.btn--primary { --bg: var(--ink); --fg: #fff; --bd: var(--ink); box-shadow: 0 1px 0 rgb(255 255 255 / .12) inset, 0 6px 16px -6px rgb(14 20 64 / .55); }
-@media (hover: hover) and (pointer: fine) { .btn--primary:hover { background: var(--night-2); } }
-.btn--gold { --bg: var(--gold); --fg: var(--ink); --bd: var(--gold-deep); box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 6px 16px -6px rgb(224 168 0 / .6); }
-.btn--danger { --bg: var(--danger); --fg: #fff; --bd: var(--danger); }
-.btn--ghost { --bg: transparent; --bd: transparent; box-shadow: none; }
-@media (hover: hover) and (pointer: fine) { .btn--ghost:hover { background: rgb(14 20 64 / .06); border-color: transparent; } }
-.btn--sm { min-height: 40px; padding: .3em .8em; font-size: .92rem; border-radius: var(--r-sm); }
-.btn--xl { min-height: 72px; font-size: 1.3rem; border-radius: var(--r-lg); font-stretch: 82%; }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: color-mix(in srgb, var(--bg) 90%, var(--ink)); } }
+.btn:active { transform: translateY(1px); background: color-mix(in srgb, var(--bg) 84%, var(--ink)); }
+.btn[disabled] { opacity: .4; pointer-events: none; }
+.btn--primary { --bg: var(--board); --fg: var(--chalk); --bd: #0F2219; }
+.btn--gold { --bg: var(--gold); --fg: var(--ink); --bd: var(--gold-deep); }
+.btn--danger { --bg: var(--danger); --fg: #fff; --bd: #8E1B1B; }
+.btn--ghost { --bg: transparent; --bd: transparent; border-bottom-width: var(--bw); }
+@media (hover: hover) and (pointer: fine) { .btn--ghost:hover { background: rgb(24 35 30 / .07); } }
+.btn--sm { min-height: 40px; padding: .3em .8em; font-size: .92rem; }
+.btn--xl { min-height: 72px; font-size: 1.35rem; font-stretch: 80%; font-weight: 800; }
 .btn svg { width: 1.2em; height: 1.2em; flex: none; }
-.btn kbd { font: 700 .8em var(--f-mono); padding: .1em .45em; border-radius: 6px; background: rgb(255 255 255 / .14); opacity: .85; }
+.btn kbd { font: 700 .78em var(--f-mono); padding: .05em .4em; border: 1px solid currentColor; border-radius: 3px; opacity: .6; }
 
 /* --- Formulare --------------------------------------------------------------- */
-.field { display: grid; gap: .4rem; }
-.field > span { font-weight: 700; font-size: .9rem; color: var(--ink); }
+.field { display: grid; gap: .35rem; }
+.field > span { font-weight: 700; font-size: .9rem; }
 .field small { color: var(--ink-2); font-size: .82rem; }
 .input, select.input, textarea.input {
-  width: 100%; min-height: 48px; padding: .55em .85em;
-  background: var(--paper-3); border: var(--bw) solid var(--line-2); border-radius: var(--r-sm);
-  box-shadow: 0 1px 2px rgb(14 20 64 / .05) inset;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  width: 100%; min-height: 48px; padding: .5em .8em;
+  background: var(--paper-3); border: var(--bw) solid var(--line-2); border-radius: var(--r);
 }
 textarea.input { min-height: 96px; resize: vertical; }
-.input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 4px rgb(255 210 63 / .55); }
+.input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold); }
 .input::placeholder { color: var(--ink-3); }
 .check { display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; font-weight: 600; min-height: 44px; }
-.check input { width: 22px; height: 22px; accent-color: var(--ink); }
+.check input { width: 22px; height: 22px; accent-color: var(--board); }
 
-/* --- Chips / Badges --------------------------------------------------------- */
+/* --- Chips -------------------------------------------------------------------- */
 .chip {
   display: inline-flex; align-items: center; gap: .4em;
-  padding: .22em .7em; border: 1px solid var(--line-2); border-radius: 999px;
+  padding: .15em .55em; border: 1px solid var(--line-2); border-radius: var(--r-sm);
   font-size: .8rem; font-weight: 700; background: var(--paper-3); white-space: nowrap; color: var(--ink);
 }
 .chip i { width: .7em; height: .7em; border-radius: 50%; background: currentColor; }
-.chip--open { background: var(--paper-3); }
 .chip--won { background: var(--gold); border-color: var(--gold-deep); }
 .chip--issued { background: var(--ok); color: #fff; border-color: var(--ok); }
 .chip--blank { background: var(--paper-2); color: var(--ink-2); }
-.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(14 20 64 / .35); vertical-align: -2px; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3); vertical-align: -2px; }
 
-/* --- Losabschnitt (Signatur-Bauteil) ------------------------------------------ */
+/* --- Los (gestanzte Kerben links und rechts) ------------------------------------ */
 .stub {
-  --notch: 11px;
-  position: relative; background: var(--paper-3);
-  border: 0; border-radius: var(--r-lg);
-  box-shadow: var(--hard-lg), 0 0 0 1px rgb(14 20 64 / .06);
+  --notch: 12px;
+  position: relative; background: var(--paper-3); border: 0; border-radius: var(--r-lg);
+  -webkit-mask: radial-gradient(circle var(--notch) at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle var(--notch) at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle var(--notch) at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle var(--notch) at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
 }
 
 /* --- Toast ------------------------------------------------------------------- */
-.toasts { position: fixed; z-index: 1000; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; gap: 8px; pointer-events: none; width: min(92vw, 520px); }
-.toast {
-  pointer-events: auto; padding: .85em 1.15em; border-radius: var(--r);
-  background: rgb(14 20 64 / .92); color: #fff; font-weight: 600;
-  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .08) inset, 0 18px 40px -12px rgb(14 20 64 / .5);
-  animation: toast-in 300ms var(--ease-out);
-}
-.toast--error { background: rgb(215 38 61 / .95); }
-.toast.is-leaving { animation: toast-out 180ms var(--ease-out) forwards; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
-@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+.toasts { position: fixed; z-index: 1000; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; gap: 8px; pointer-events: none; width: min(92vw, 520px); }
+.toast { pointer-events: auto; padding: .75em 1.1em; border-radius: var(--r); background: var(--ink); color: var(--chalk); font-weight: 600; animation: toast-in 160ms ease-out; }
+.toast--error { background: var(--danger); color: #fff; }
+.toast.is-leaving { animation: toast-out 140ms ease-out forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes toast-out { to { opacity: 0; } }
 
-/* --- Konfetti-Canvas ------------------------------------------------------------- */
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 900; }
 
 /* --- Verbindungsstatus ------------------------------------------------------------- */
 .live { display: inline-flex; align-items: center; gap: .45em; font-size: .8rem; font-weight: 700; }
 .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
-.live.is-on::before { background: #22C47A; box-shadow: 0 0 0 0 #22C47A88; animation: pulse 2.4s infinite; }
-@keyframes pulse { 70% { box-shadow: 0 0 0 7px #22C47A00; } 100% { box-shadow: 0 0 0 0 #22C47A00; } }
+.live.is-on::before { background: #3BC46F; }
 
-/* --- Gemeinsame Overlay-Bewegung: erscheinen aus 96 %, nie aus dem Nichts ------- */
-@keyframes rise-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 @keyframes fade { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
-@media (prefers-contrast: more) {
-  :root { --line: #8F95B8; --line-2: #5D6390; --ink-2: #2E3462; }
 }

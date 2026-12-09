@@ -131,3 +131,22 @@ html:has(.wr) { background: var(--velvet); }
 @media (prefers-reduced-motion: reduce) {
   .wr-card, .wr-recent li.is-new { animation: none; }
 }
+
+/* --- Tafel & Losrolle: flaches Rad, kein Leuchten --------------------------------- */
+.wr { background: var(--stage); }
+.wr-rim { background: var(--ink-blue); box-shadow: 0 0 0 calc(var(--size) * .012) var(--bulb); }
+.wr-rotor { box-shadow: none; }
+.wr-pointer { filter: none; }
+.wr-pointer path { fill: var(--pink); }
+.wr-head h1 { letter-spacing: -.03em; }
+.wr-head h1::after { content: ''; display: block; width: 1.2em; height: .07em; margin-top: .12em; background: var(--bulb); }
+.wr-rule { background: var(--bulb); color: var(--ink-blue); border-radius: .8vw; box-shadow: none; }
+.wr-legend li { border-radius: .4vw; background: var(--stage-2); border: 1px solid var(--stage-3); }
+.wr-recent li { border-radius: .5vw; background: var(--stage-2); }
+.wr-recent li.is-new { animation: none; }
+.wr-card { border-radius: 1vw; background: #fff; box-shadow: none; border: .35vw solid var(--ink-blue); border-top: 1.4vw solid var(--c, var(--bulb)); animation: fade 160ms ease-out; }
+.wr-card.is-nothing { background: var(--stage-2); color: var(--cream); border-color: var(--stage-3); box-shadow: none; }
+.wr-card__chip { display: none; }
+.wr-result { background: rgb(24 35 30 / .7); transition: opacity 150ms ease-out; }
+.wr-start { border-radius: .4vw; }
+@media (max-aspect-ratio: 1/1) { .wr-rule { border-radius: 10px; box-shadow: none; } .wr-card { border-radius: 12px; } }

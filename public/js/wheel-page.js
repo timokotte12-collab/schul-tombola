@@ -1,7 +1,6 @@
 import { $, esc, live, confetti, sound, keepAwake } from './common.js';
-import { wheelSvg, bulbRing } from './wheel.js';
+import { wheelSvg } from './wheel.js';
 
-const IDLE_DEG_PER_S = 4;          // langsames Leerlauf-Drehen
 const SPIN_MS = 5600;              // Dauer bis das Rad steht
 const RESULT_MS = 6500;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,13 +56,6 @@ const setRot = (deg) => {
 function kick() {
   pointer.getAnimations().forEach((an) => an.cancel());
   pointer.animate([{ transform: 'rotate(-14deg)' }, { transform: 'rotate(0deg)' }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-}
-
-let prev = performance.now();
-function idle(now) {
-  const dt = Math.min(64, now - prev); prev = now;
-  if (!spinning && !reduced && !document.hidden) setRot(rot + (IDLE_DEG_PER_S * dt) / 1000);
-  requestAnimationFrame(idle);
 }
 
 // Abbremsen wie ein echtes Rad: schneller Start, langes Auslaufen
@@ -136,7 +128,6 @@ function runQueue() {
 }
 
 // --- Start -------------------------------------------------------------------------
-bulbRing($('#wheel'), 28);
 sound.key = 'tombola.sound.wheel';
 sound.enabled = false;
 $('#start').addEventListener('click', async () => {
@@ -147,7 +138,6 @@ $('#start').addEventListener('click', async () => {
 setTimeout(() => $('#start')?.classList.add('is-quiet'), 30000);
 sound.unlockOnTouch();
 keepAwake();
-requestAnimationFrame(idle);
 
 const take = (s) => { lastState = s; render(s); };
 fetch('/api/display').then((r) => r.json()).then(take);

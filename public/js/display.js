@@ -1,6 +1,6 @@
 import { $, esc, live, confetti, sound, keepAwake, audioContext } from './common.js';
 import { playSfx } from './sfx.js';
-import { wheelSvg, bulbRing, bulbFrame } from './wheel.js';
+import { wheelSvg } from './wheel.js';
 
 const WIN_DURATION = 13000;
 const queue = [];
@@ -148,7 +148,7 @@ function showNag(ms) {
   if (showing) return;
   const el = $('#nag');
   clearTimeout(nagHide);
-  el.innerHTML = nagHtml(); bulbRing($('#nagWheel'), 24); el.hidden = false; el.classList.remove('is-out');
+  el.innerHTML = nagHtml(); el.hidden = false; el.classList.remove('is-out');
   if (ms) nagHide = setTimeout(hideNag, ms);
 }
 function hideNag() {
@@ -160,7 +160,7 @@ function applyBeamer(b) {
   const changedKey = JSON.stringify([b.promo, b.every, b.dur, b.mode]) !== JSON.stringify([beamer.promo, beamer.every, beamer.dur, beamer.mode]);
   beamer = b;
   for (const k of ['spot', 'counter', 'recent', 'strip', 'ticker']) document.body.classList.toggle(`hide-${k}`, b.show?.[k] === false);
-  if (!changedKey && !$('#nag').hidden && b.mode === 'wheel') { $('#nag').innerHTML = nagHtml(); bulbRing($('#nagWheel'), 24); return; }
+  if (!changedKey && !$('#nag').hidden && b.mode === 'wheel') { $('#nag').innerHTML = nagHtml(); return; }
   if (!changedKey) return;
   clearInterval(nagTimer); clearTimeout(nagHide);
   if (b.mode === 'wheel') { showNag(0); return; }
@@ -234,7 +234,6 @@ setTimeout(() => $('#start')?.classList.add('is-quiet'), 30000);
 addEventListener('resize', () => requestAnimationFrame(autoScroll));
 
 keepAwake();
-bulbFrame($('#spotFrame'), { gap: Math.max(34, innerWidth / 44), inset: innerWidth * 0.009 });
 // --- Soundboard (vom Admin ausgelöst) -------------------------------------------------
 const vol = $('#vol'); const muteBtn = $('#muteBtn');
 vol.value = localStorage.getItem('tombola.display.vol') ?? 80;

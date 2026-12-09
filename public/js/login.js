@@ -1,7 +1,4 @@
 import { $, api } from './common.js';
-import { bulbFrame } from './wheel.js';
-
-bulbFrame($('#intro'), { gap: innerWidth < 700 ? 30 : 44, inset: innerWidth < 700 ? 10 : 16 });
 
 // Kein <input>: so blendet iOS/iPadOS nie die Systemtastatur ein.
 // Eingabe über das eigene Pad oder eine Hardware-Tastatur (keydown).

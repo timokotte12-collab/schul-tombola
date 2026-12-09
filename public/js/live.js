@@ -1,5 +1,5 @@
 import { $, esc, live } from './common.js';
-import { wheelSvg, bulbFrame } from './wheel.js';
+import { wheelSvg } from './wheel.js';
 
 const plural = (name, n) => (n === 1 ? name : /preis$/i.test(name) ? `${name}e` : name);
 
@@ -32,6 +32,5 @@ function rush(r) {
   if (!el.hidden) el.textContent = r.text;
 }
 
-bulbFrame($('#head'), { gap: 26, inset: 9 });
 fetch('/api/display').then((r) => r.json()).then(render);
 live('public', { display_state: render, rush }, $('#live'));
