@@ -23,16 +23,16 @@ const els = {
   consol: $('#consol'), consolDots: $('#consolDots'), consolCount: $('#consolCount'),
 };
 
-const color = (id) => state.colors.find((c) => c.id === id);
+const color = (id) => state.colors.find((c) => Number(c.id) === Number(id));
 const ticketChip = (t) => `<span class="res__ticket" style="--c:${esc(t.color_hex)};--on:${onColor(t.color_hex)}">${esc(t.color_name)} <b>${t.number}</b></span>`;
 const statusChip = { won: '<span class="chip chip--won">Gewinn</span>', issued: '<span class="chip chip--issued">Ausgegeben</span>', blank: '<span class="chip chip--blank">Niete</span>', open: '<span class="chip">Offen</span>' };
 
 // --- Rendering ------------------------------------------------------------------
 function renderColors() {
   state.keys = colorShortcuts(state.colors);
-  if (!color(state.colorId)) state.colorId = state.colors[0]?.id ?? null;
+  if (!color(state.colorId)) state.colorId = state.colors[0] ? Number(state.colors[0].id) : null;
   els.colors.innerHTML = state.colors.map((c) => `
-    <button class="color-btn" role="radio" aria-checked="${c.id === state.colorId}" data-id="${c.id}" aria-label="${esc(c.name)}${state.keys.get(c.id) ? ` (Taste ${state.keys.get(c.id).toUpperCase()})` : ''}"
+    <button class="color-btn" role="radio" aria-checked="${Number(c.id) === state.colorId}" data-id="${c.id}" aria-label="${esc(c.name)}${state.keys.get(c.id) ? ` (Taste ${state.keys.get(c.id).toUpperCase()})` : ''}"
       style="--c:${esc(c.hex)};--on:${onColor(c.hex)}">
       <span>${esc(c.name)}</span>${state.keys.get(c.id) ? `<kbd>${state.keys.get(c.id)}</kbd>` : ''}
     </button>`).join('') || '<p class="muted">Noch keine Farben angelegt – im Admin-Bereich einrichten.</p>';
@@ -45,7 +45,7 @@ function renderTicket() {
   els.tColor.textContent = c ? c.name : 'Farbe wählen';
   els.tNum.textContent = state.number || '—';
   els.tNum.classList.toggle('is-empty', !state.number);
-  els.check.disabled = !c || !state.number;
+  els.check.disabled = !state.number;   // ohne Farbe meldet check() den Grund, statt still grau zu bleiben
   for (const b of els.colors.querySelectorAll('.color-btn')) b.setAttribute('aria-checked', Number(b.dataset.id) === state.colorId);
 }
 
@@ -93,7 +93,7 @@ function renderStats(s) {
 // --- Eingabe ------------------------------------------------------------------------
 function selectColor(id) {
   if (state.result) closeResult();
-  state.colorId = id;
+  state.colorId = Number(id);
   localStorage.setItem('tombola.color', id);
   sound.play('tap');
   renderTicket();
@@ -109,7 +109,8 @@ function press(k) {
 }
 
 async function check() {
-  if (state.busy || !state.colorId || !state.number) return;
+  if (state.busy || !state.number) return;
+  if (!color(state.colorId)) { sound.play('error'); toast('Bitte zuerst die Losfarbe antippen.', 'error'); return; }
   state.busy = true;
   try {
     const r = await api('/api/redeem', { method: 'POST', body: { colorId: state.colorId, number: Number(state.number) } });
