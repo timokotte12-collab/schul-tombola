@@ -19,12 +19,22 @@
       <h1>Losraum</h1>
     </div>
     <div class="lr-head__right">
+      <div class="lr-views" role="tablist" aria-label="Ansicht">
+        <button role="tab" id="tabQueue" aria-selected="true" data-view="queue">Jetzt holen</button>
+        <button role="tab" id="tabStats" aria-selected="false" data-view="stats">Übersicht</button>
+      </div>
+      <label class="lr-rotate">Wechsel
+        <select id="rotate">
+          <option value="0">aus</option><option value="30">30 s</option><option value="60">1 Min.</option>
+          <option value="120">2 Min.</option><option value="300">5 Min.</option>
+        </select>
+      </label>
       <button class="btn btn--sm lr-sound" id="soundBtn" type="button" aria-pressed="false">Ton aus</button>
       <time class="lr-clock mono" id="clock">--:--</time>
     </div>
   </header>
 
-  <main class="lr-main">
+  <main class="lr-main" id="viewQueue">
     <section class="lr-queue" aria-labelledby="qTitle">
       <h2 id="qTitle">Jetzt holen <span class="lr-count mono" id="qCount">0</span></h2>
       <ol class="lr-list" id="queue" aria-live="polite"></ol>
@@ -44,6 +54,18 @@
         <ul class="lr-feed" id="feed"></ul>
       </section>
     </aside>
+  </main>
+
+  <main class="lr-over" id="viewStats" hidden>
+    <div class="lr-tiles" id="tiles"></div>
+    <section class="lr-box lr-hours">
+      <h2>Eingelöste Lose pro Stunde</h2>
+      <div class="lr-bars" id="hours"></div>
+    </section>
+    <section class="lr-box">
+      <h2>Noch im Topf</h2>
+      <div class="lr-cats" id="cats"></div>
+    </section>
   </main>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>

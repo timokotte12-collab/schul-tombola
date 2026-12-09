@@ -146,6 +146,7 @@ stand.get('/settings', wrap(standSettings));
 stand.get('/colors', wrap(() => T.listColors()));
 stand.get('/stats', wrap(() => T.stats()));
 stand.get('/pickups', wrap(() => T.pendingPickups()));
+stand.get('/overview', wrap(() => { const s = E.salesSummary(); return { sales: { sales: s.sales, tickets: s.tickets, amount_cents: s.amount_cents }, spins: E.wheelStats().spins }; }));
 // Kasse 1–5 (am iPad gewählt, kommt als Header mit)
 const station = (req) => { const n = Number(req.get('X-Station')); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
 // Admin-PIN-Prüfung am Stand (Vier-Augen-Check, Notfall-Tausch)

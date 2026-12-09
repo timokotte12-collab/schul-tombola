@@ -3,7 +3,8 @@ import { $, api, esc, live, keepAwake, onColor, fmtTime, sound } from './common.
 
 const SOUND_KEY = 'tombola.sound.losraum';
 const LATE_MIN = 5;                     // ab hier wird die Wartezeit rot
-const state = { known: null, pickups: [] };
+const state = { known: null, pickups: [], stats: null, overview: null, view: 'queue', timer: null };
+const ROTATE_KEY = 'tombola.losraum.rotate';
 
 const soundOn = () => localStorage.getItem(SOUND_KEY) === '1';
 function renderSound() {
@@ -50,6 +51,8 @@ async function loadPickups() {
 
 const FEED = { redeem_win: 'Gewinn', redeem_blank: 'Niete', redeem_repeat: 'Doppelt', issue: 'Ausgegeben', undo: 'Rückgängig' };
 function renderStats(s) {
+  state.stats = s;
+  if (state.view === 'stats') renderOverview();
   const t = s.tickets;
   $('#kpis').innerHTML = `
     <div class="is-hot"><dt>Zu holen</dt><dd>${state.pickups.length}</dd></div>
@@ -62,6 +65,50 @@ function renderStats(s) {
       <span>${esc(e.color_name || '')} ${e.number ?? ''} · ${FEED[e.type] || e.type}${e.prize_title && e.type !== 'redeem_blank' ? `: ${esc(e.prize_title)}` : ''}</span>
       <small>${fmtTime(e.ts).slice(0, 5)}</small></li>`).join('');
 }
+
+// --- Übersicht ---------------------------------------------------------------------------
+const eur = (c) => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+function renderOverview() {
+  const s = state.stats, o = state.overview;
+  if (!s) return;
+  const t = s.tickets;
+  const tile = (label, value, note = '', cls = '', meter = null) => `<dl class="lr-tile ${cls}"><dt>${label}</dt><dd>${value}</dd>${note ? `<small>${note}</small>` : ''}${meter === null ? '' : `<div class="lr-meter"><i style="width:${meter}%"></i></div>`}</dl>`;
+  $('#tiles').innerHTML = [
+    o ? tile('Lose verkauft', o.sales.tickets, `${eur(o.sales.amount_cents)} Umsatz`, 'lr-tile--board') : '',
+    tile('Lose eingelöst', t.redeemed, `von ${t.total} · ${pct(t.redeemed, t.total)} %`, '', pct(t.redeemed, t.total)),
+    tile('Gewinne', t.won + t.issued, `${pct(t.won + t.issued, t.redeemed)} % der eingelösten`, 'lr-tile--gold'),
+    tile('Nieten', t.blank, `${Math.round(s.blankRate * 100)} % · geplant ${Math.round(s.plannedBlankRate * 100)} %`),
+    tile('Preise ausgegeben', t.issued, `von ${t.won + t.issued} Gewinnen`, '', pct(t.issued, t.won + t.issued)),
+    tile('Wartet auf Abholung', t.won, t.won ? 'siehe „Jetzt holen“' : 'alles abgeholt'),
+    o ? tile('Glücksrad-Drehs', o.spins) : '',
+  ].join('');
+  const byHour = new Map(s.hourly.map((h) => [Number(h.hour), h.n]));
+  const now = new Date().getHours();
+  const hours = Array.from({ length: 8 }, (_, i) => (now - 7 + i + 24) % 24);
+  const max = Math.max(1, ...hours.map((h) => byHour.get(h) || 0));
+  $('#hours').innerHTML = hours.map((h) => { const n = byHour.get(h) || 0; return `<div><span>${n || ''}</span><i style="height:${(n / max) * 100}%"></i><small>${String(h).padStart(2, '0')}</small></div>`; }).join('');
+  $('#cats').innerHTML = s.categories.map((c) => `<div><b>${c.remaining}</b><span>${esc(c.name)}</span></div>`).join('');
+}
+async function loadOverview() { state.overview = await api('/api/overview'); renderOverview(); }
+
+// --- Ansicht wechseln ----------------------------------------------------------------------
+function showView(v) {
+  state.view = v;
+  $('#viewQueue').hidden = v !== 'queue';
+  $('#viewStats').hidden = v !== 'stats';
+  $('#tabQueue').setAttribute('aria-selected', v === 'queue');
+  $('#tabStats').setAttribute('aria-selected', v === 'stats');
+  if (v === 'stats') renderOverview();
+}
+function startRotation() {
+  clearInterval(state.timer);
+  const sec = Number(localStorage.getItem(ROTATE_KEY) ?? 60);
+  $('#rotate').value = String(sec);
+  if (sec > 0) state.timer = setInterval(() => showView(state.view === 'queue' ? 'stats' : 'queue'), sec * 1000);
+}
+for (const b of document.querySelectorAll('.lr-views button')) b.addEventListener('click', () => { showView(b.dataset.view); startRotation(); });
+$('#rotate').addEventListener('change', (e) => { localStorage.setItem(ROTATE_KEY, e.target.value); startRotation(); });
 
 function tickClock() {
   $('#clock').textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -78,8 +125,10 @@ function tickClock() {
   document.title = `Losraum · ${settings.eventName}`;
   await loadPickups();
   renderStats(stats);
+  await loadOverview().catch(() => {});
+  startRotation();
   live('staff', {
-    stats: async (s) => { await loadPickups(); renderStats(s); },
+    stats: async (s) => { await loadPickups(); renderStats(s); loadOverview().catch(() => {}); },
     settings: (s) => { $('#eventName').textContent = s.eventName; },
   }, $('#live'));
   setInterval(renderQueue, 30000);                  // Wartezeiten aktuell halten
