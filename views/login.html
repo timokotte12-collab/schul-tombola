@@ -7,41 +7,46 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tombola">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
-  <meta name="theme-color" content="#F2EDE3">
+  <meta name="theme-color" content="#0B1038">
   <title>Anmelden · Tombola</title>
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/fair.css">
   <link rel="stylesheet" href="/css/login.css">
 </head>
-<body>
+<body class="lg">
   <main class="login">
-    <section class="login__intro">
-      <p class="kicker">Tombola-Stand</p>
-      <h1>Kürzel &amp; PIN<br>eingeben</h1>
-      <p class="muted">Mit deinem persönlichen Kürzel und deiner 4-stelligen PIN – so wird jede Ausgabe und jeder Verkauf dir zugeordnet.</p>
-      <a class="btn btn--ghost btn--sm login__display" href="/display">Beamer-Ansicht öffnen →</a>
+    <section class="login__intro" id="intro">
+      <p class="login__brand gold-type" aria-hidden="true">Tombola</p>
+      <div class="login__copy">
+        <h1>Kürzel &amp; PIN<br>eingeben</h1>
+        <p class="muted">Mit deinem Kürzel und deiner 4-stelligen PIN. So wird jede Ausgabe und jeder Verkauf dir zugeordnet.</p>
+        <a class="btn btn--ghost btn--sm login__display" href="/display">Beamer-Ansicht öffnen</a>
+      </div>
     </section>
 
-    <form class="login__card stub" id="login" autocomplete="off">
-      <label class="login__ini"><span>Dein Kürzel</span>
-        <input id="initials" maxlength="5" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="z. B. TIM" enterkeyhint="next">
-        <small>Leer lassen für die gemeinsame Stand- oder Admin-PIN</small>
-      </label>
-      <div class="pin" id="pinDots" role="status" aria-live="polite"></div>
-      <p class="login__error" id="error" role="alert"></p>
-      <div class="pad" id="pad">
-        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
-        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
-        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
-        <button type="button" data-k="del" aria-label="Löschen">⌫</button><button type="button" data-k="0">0</button>
-        <button type="submit" class="pad__go" aria-label="Anmelden">→</button>
-      </div>
-    </form>
+    <section class="login__side">
+      <form class="login__card stub" id="login" autocomplete="off">
+        <label class="login__ini"><span>Dein Kürzel</span>
+          <input id="initials" maxlength="5" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="z. B. TIM" enterkeyhint="next">
+          <small>Leer lassen für die gemeinsame Stand- oder Admin-PIN</small>
+        </label>
+        <div class="pin" id="pinDots" role="status" aria-live="polite"></div>
+        <p class="login__error" id="error" role="alert"></p>
+        <div class="pad" id="pad">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <button type="button" data-k="del" aria-label="Löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="m12.5 9.5 5 5m0-5-5 5"/></svg></button><button type="button" data-k="0">0</button>
+          <button type="submit" class="pad__go" aria-label="Anmelden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+      </form>
+    </section>
   </main>
   <script type="module" src="/js/login.js"></script>
 </body>

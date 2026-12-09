@@ -1,4 +1,7 @@
 import { $, api } from './common.js';
+import { bulbFrame } from './wheel.js';
+
+bulbFrame($('#intro'), { gap: innerWidth < 700 ? 30 : 44, inset: innerWidth < 700 ? 10 : 16 });
 
 // Kein <input>: so blendet iOS/iPadOS nie die Systemtastatur ein.
 // Eingabe über das eigene Pad oder eine Hardware-Tastatur (keydown).
@@ -16,7 +19,7 @@ if (params.get('denied') || params.get('admin')) {
   document.querySelector('.login__intro .muted').textContent = 'Für Preise, Lose, Verteilung und Auswertung. Danach kannst du über „Zur Ausgabe" zurück an den Stand.';
 }
 if (params.get('admin')) {
-  const back = Object.assign(document.createElement('a'), { className: 'btn btn--sm', href: '/stand', textContent: '← Zurück zur Ausgabe' });
+  const back = Object.assign(document.createElement('a'), { className: 'btn btn--ghost btn--sm login__display', href: '/stand', textContent: 'Zurück zur Ausgabe' });
   document.querySelector('.login__display').replaceWith(back);
 }
 

@@ -205,3 +205,18 @@ html[data-view="phone"] .stand .consol .btn--sm { min-height: 36px; font-size: .
 /* Schnellkasse */
 html[data-view="tablet"] body.is-quick .pos-packs { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html[data-view="tablet"] body.is-quick .qbtn b { font-size: 3rem; }
+
+/* --- Abendprogramm-Design für erzwungene Ansichten --------------------------- */
+.vm__btn { border-width: var(--bw); }
+.vm__menu { border: 0; border-radius: 18px; background: rgb(255 255 255 / .96); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 0 0 1px rgb(14 20 64 / .08), 0 24px 48px -16px rgb(11 16 56 / .45); transform-origin: top right; animation: vm-in 180ms var(--ease-out); }
+.nav .vm__menu { transform-origin: top left; }
+@keyframes vm-in { from { opacity: 0; transform: scale(.96); } }
+.vm__head { text-transform: none; letter-spacing: 0; font-size: .82rem; }
+.vm__menu button[aria-checked="true"] { background: var(--ink); color: var(--gold); }
+html[data-view="phone"] .color-btn[aria-checked="true"] { transform: none; box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
+html[data-view="phone"] .nav__tabs { background: rgb(11 16 56 / .94); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border-top: 1px solid rgb(255 255 255 / .08); }
+html[data-view="tablet"] .pos-pay { border-left: 0; box-shadow: -1px 0 0 var(--line); }
+html[data-view="desktop"] .pos { border-left: 0; border-right: 0; box-shadow: 0 0 0 1px var(--line), 0 30px 60px -30px rgb(11 16 56 / .4); }
+html[data-view="phone"] .nav__tabs a { font-size: .64rem; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; min-width: 0; color: #C3C9EE; }
+html[data-view="phone"] .nav__tabs a[aria-selected="true"] { box-shadow: inset 0 2px 0 var(--gold); background: rgb(255 255 255 / .08); color: #fff; }
+html[data-view="phone"] .nav__no svg { width: 22px; height: 22px; }

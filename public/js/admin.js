@@ -104,7 +104,7 @@ async function renderSalesTab() {
   const items = (s) => s.items.map((i) => `${i.qty}× ${i.count}`).join(' + ') || '–';
   $('#tab-sales').innerHTML = `
     <header class="page-head">
-      <div><p class="kicker">05 · Live</p><h1>Verkauf</h1><p class="muted">Alle Los-Verkäufe der Handy-Kassen, live aktualisiert.</p></div>
+      <div><p class="kicker"><span class="live is-on">Live</span></p><h1>Verkauf</h1><p class="muted">Alle Los-Verkäufe der Handy-Kassen, live aktualisiert.</p></div>
       <div class="actions"><a class="btn" href="/api/admin/export/sales">CSV Verkäufe</a></div>
     </header>
     <div class="kpis">
@@ -166,7 +166,7 @@ async function renderDashboard() {
 
   $('#tab-dashboard').innerHTML = `
     <header class="page-head">
-      <div><p class="kicker">01 · Live</p><h1>Übersicht</h1></div>
+      <div><p class="kicker"><span class="live is-on">Live</span></p><h1>Übersicht</h1></div>
       <div class="actions">
         <a class="btn btn--sm" href="/api/admin/export/tickets" download>CSV Lose</a>
         <a class="btn btn--sm" href="/admin/wins/print?print=1" target="_blank" rel="noopener">PDF Gewinnliste</a>
@@ -331,7 +331,7 @@ async function renderPrizes() {
   const units = cache.prizes.reduce((n, p) => n + p.quantity, 0);
   $('#tab-prizes').innerHTML = `
     <header class="page-head">
-      <div><p class="kicker">02 · ${cache.prizes.length} Preise · ${units} Exemplare</p><h1>Preise &amp; Sponsoren</h1></div>
+      <div><p class="kicker">${cache.prizes.length} Preise, ${units} Exemplare</p><h1>Preise &amp; Sponsoren</h1></div>
       <div class="actions"><button class="btn btn--primary" data-new-prize>+ Neuer Preis</button></div>
     </header>
     <div class="filters" role="group" aria-label="Nach Kategorie filtern">
@@ -437,7 +437,7 @@ async function renderTickets() {
   cache.colors = await api('/api/colors');
   const total = cache.colors.reduce((n, c) => n + c.total, 0);
   $('#tab-tickets').innerHTML = `
-    <header class="page-head"><div><p class="kicker">03 · ${cache.colors.length} Farben · ${total} Lose</p><h1>Farben &amp; Lose</h1></div></header>
+    <header class="page-head"><div><p class="kicker">${cache.colors.length} Farben, ${total} Lose</p><h1>Farben &amp; Lose</h1></div></header>
     <div class="grid grid--2">
       <section class="card">
         <h2>Los-Farben</h2><p class="muted">Name und Farbe frei wählbar. Änderungen werden sofort gespeichert.</p>
@@ -591,7 +591,7 @@ async function renderAssign() {
   const freeUnits = free.reduce((n, p) => n + p.unassigned, 0);
   const randomCount = cache.prizes.reduce((n, p) => n + p.tickets.filter((t) => t.assign_mode === 'random' && t.status === 'open').length, 0);
   $('#tab-assign').innerHTML = `
-    <header class="page-head"><div><p class="kicker">04 · ${freeUnits} Exemplare noch frei</p><h1>Verteilung</h1></div></header>
+    <header class="page-head"><div><p class="kicker">${freeUnits} Exemplare noch frei</p><h1>Verteilung</h1></div></header>
     <div class="grid grid--2">
       <section class="card">
         <h2>Feste Zuweisung</h2><p class="muted">Ein bestimmter Preis auf ein bestimmtes Los – z. B. Hauptpreis auf „Grün 77".</p>
@@ -677,7 +677,7 @@ async function renderSettings() {
   const [s, cats] = await Promise.all([api('/api/admin/settings'), api('/api/admin/categories')]);
   cache.categories = cats;
   $('#tab-settings').innerHTML = `
-    <header class="page-head"><div><p class="kicker">06</p><h1>Einstellungen</h1></div></header>
+    <header class="page-head"><div><p class="kicker">Veranstaltung, Team, Beamer</p><h1>Einstellungen</h1></div></header>
     <div class="grid grid--2" style="grid-auto-flow:dense">
       <section class="card">
         <h2>Veranstaltung</h2><p class="muted">Name erscheint auf Stand, Beamer und im Bericht.</p>
