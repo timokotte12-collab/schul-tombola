@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0B1038">
+  <title>Glücksrad · Tombola</title>
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/fair.css">
+  <link rel="stylesheet" href="/css/wheel.css">
+</head>
+<body class="wr velvet">
+  <main class="wr-main">
+    <section class="wr-stage" aria-label="Glücksrad">
+      <div class="wr-wheel" id="wheel">
+        <div class="wr-rim"></div>
+        <div class="wr-rotor" id="rotor"></div>
+      </div>
+      <div class="wr-pointer" id="pointer" aria-hidden="true">
+        <svg viewBox="0 0 60 80"><defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#FFF1B8"/><stop offset=".5" stop-color="#FFD23F"/><stop offset="1" stop-color="#C98A00"/></linearGradient></defs>
+          <path d="M30 78 L4 22 A27 27 0 1 1 56 22 Z" fill="url(#pg)" stroke="#0E1440" stroke-width="4" stroke-linejoin="round"/><circle cx="30" cy="26" r="8" fill="#FF4F8B" stroke="#0E1440" stroke-width="3"/></svg>
+      </div>
+    </section>
+
+    <aside class="wr-side">
+      <header class="wr-head">
+        <p class="wr-event"><span class="live" id="live">Live</span><span id="eventName">Tombola</span></p>
+        <h1 class="gold-type">Glücks&shy;rad</h1>
+      </header>
+
+      <div class="wr-rule">
+        <p class="wr-rule__n"><b class="mono" id="blanks">10</b><span>Nieten</span></p>
+        <p class="wr-rule__eq">=</p>
+        <p class="wr-rule__n"><b class="mono">1</b><span>Dreh</span></p>
+        <p class="wr-rule__hint">Nieten sammeln, am Stand abgeben, drehen.</p>
+      </div>
+
+      <section class="wr-block">
+        <h2>Auf dem Rad</h2>
+        <ul class="wr-legend" id="legend"></ul>
+      </section>
+
+      <section class="wr-block wr-block--recent">
+        <h2>Zuletzt gedreht <span class="mono" id="spinCount"></span></h2>
+        <ol class="wr-recent" id="recent"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <div class="wr-result" id="result" hidden aria-live="assertive"></div>
+  <button class="wr-start" id="start" type="button">Ton an &amp; Vollbild</button>
+
+  <script type="module" src="/js/wheel-page.js"></script>
+</body>
+</html>

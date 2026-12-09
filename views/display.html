@@ -12,18 +12,19 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
-  <meta name="theme-color" content="#17205B">
+  <meta name="theme-color" content="#0B1038">
   <title>Tombola · Live</title>
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/jetbrains-mono-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/fair.css">
   <link rel="stylesheet" href="/css/display.css">
 </head>
-<body class="display">
+<body class="display velvet">
   <header class="d-head">
     <div>
       <p class="d-kicker"><span class="live" id="live">Live</span></p>
-      <h1 id="eventName">Tombola</h1>
+      <h1 id="eventName" class="gold-type">Tombola</h1>
     </div>
     <div class="d-progress" aria-label="Lose eingelöst">
       <div class="d-progress__nums"><span>Lose eingelöst</span><b class="mono" id="sRedeemed">0</b></div>
@@ -35,6 +36,7 @@
   <div class="rush" id="rush" hidden aria-live="polite"><div class="rush__track" id="rushText"></div></div>
 
   <main class="d-main">
+    <div class="spot-frame" id="spotFrame" aria-hidden="true"></div>
     <section class="spot" id="spot" aria-live="polite"></section>
     <aside class="d-side">
       <div class="counter" id="tension" aria-live="polite"></div>

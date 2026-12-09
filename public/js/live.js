@@ -1,4 +1,5 @@
 import { $, esc, live } from './common.js';
+import { wheelSvg, bulbFrame } from './wheel.js';
 
 const plural = (name, n) => (n === 1 ? name : /preis$/i.test(name) ? `${name}e` : name);
 
@@ -22,9 +23,7 @@ function render(s) {
   $('#lucky').hidden = !w?.segments?.length;
   if (w?.segments?.length) {
     $('#luckyN').textContent = w.blanksPerSpin;
-    const n = w.segments.length; const a = 360 / n;
-    const pt = (d) => `${100 + 100 * Math.sin((d * Math.PI) / 180)} ${100 - 100 * Math.cos((d * Math.PI) / 180)}`;
-    $('#luckyWheel').innerHTML = `<svg viewBox="0 0 200 200">${w.segments.map((sg, i) => `<path d="M100 100 L${pt(i * a)} A100 100 0 ${a > 180 ? 1 : 0} 1 ${pt((i + 1) * a)} Z" fill="${esc(sg.color)}" stroke="#0E1440" stroke-width="2"/>`).join('')}<circle cx="100" cy="100" r="18" fill="#0E1440"/><circle cx="100" cy="100" r="9" fill="#FFD23F"/></svg>`;
+    $('#luckyWheel').innerHTML = wheelSvg(w.segments, { labels: 'none', uid: 'lv' });
   }
 }
 function rush(r) {
@@ -33,5 +32,6 @@ function rush(r) {
   if (!el.hidden) el.textContent = r.text;
 }
 
+bulbFrame($('#head'), { gap: 26, inset: 9 });
 fetch('/api/display').then((r) => r.json()).then(render);
 live('public', { display_state: render, rush }, $('#live'));

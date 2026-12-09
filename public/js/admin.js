@@ -283,7 +283,7 @@ async function loadBeamerCard() {
   const b = await api('/api/admin/beamer');
   const el = $('#beamerCard'); if (!el) return;
   el.innerHTML = `<div class="rush-card__head"><div><h2>Beamer-Steuerung</h2><p class="muted">Was auf dem Beamer läuft. Änderungen wirken sofort.</p></div>
-      <a class="btn btn--sm" href="/display" target="_blank" rel="noopener">Beamer öffnen</a></div>
+      <a class="btn btn--sm" href="/display" target="_blank" rel="noopener">Beamer öffnen</a> <a class="btn btn--sm" href="/gluecksrad" target="_blank" rel="noopener">Glücksrad-Seite</a></div>
     <form id="beamerForm" class="beamer-form">
       <fieldset class="beamer-mode"><legend>Anzeige</legend>
         <label><input type="radio" name="mode" value="normal" ${b.mode !== 'wheel' ? 'checked' : ''}> Normal (Preise + Glücksrad-Werbung im Wechsel)</label>

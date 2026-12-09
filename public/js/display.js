@@ -1,5 +1,6 @@
 import { $, esc, live, confetti, sound, keepAwake, audioContext } from './common.js';
 import { playSfx } from './sfx.js';
+import { wheelSvg, bulbRing, bulbFrame } from './wheel.js';
 
 const WIN_DURATION = 13000;
 const queue = [];
@@ -134,23 +135,12 @@ function renderTicker(s) {
 }
 
 // --- Glücksrad-Werbung -----------------------------------------------------------------
-const onDark = (hex) => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 150; };
-function wheelSvg(segs) {
-  if (!segs.length) segs = ['#FFD23F', '#FF4F8B', '#2FD3A7', '#FFF4DC', '#FFD23F', '#FF4F8B', '#2FD3A7', '#FFF4DC'].map((color) => ({ color, label: '' }));
-  const n = segs.length; const a = 360 / n;
-  const pt = (deg) => [100 + 100 * Math.sin((deg * Math.PI) / 180), 100 - 100 * Math.cos((deg * Math.PI) / 180)];
-  return `<svg viewBox="0 0 200 200">${segs.map((sg, i) => {
-    const [x1, y1] = pt(i * a); const [x2, y2] = pt((i + 1) * a);
-    return `<path d="M100 100 L${x1} ${y1} A100 100 0 ${a > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${esc(sg.color)}" stroke="#0E1440" stroke-width="1.5"/>
-      <text x="100" y="22" transform="rotate(${i * a + a / 2} 100 100)" text-anchor="middle" font-size="${n > 8 ? 8 : 10}" font-weight="800" fill="${onDark(sg.color) ? '#fff' : '#0E1440'}">${esc(sg.label.length > 14 ? sg.label.slice(0, 13) + '…' : sg.label)}</text>`;
-  }).join('')}<circle cx="100" cy="100" r="16" fill="#0E1440"/><circle cx="100" cy="100" r="8" fill="#FFD23F"/></svg>`;
-}
 // Glücksrad-Werbung über den ganzen Bildschirm – im Admin steuerbar (Beamer-Steuerung)
 let beamer = { mode: null, show: {} }; // erster applyBeamer() startet den Takt
 let nagTimer = null; let nagHide = null;
 function nagHtml() {
   const w = lastState?.wheel || { blanksPerSpin: 10, segments: [] };
-  return `<div class="nag__rays"></div><div class="nag__wheel">${wheelSvg(w.segments)}</div>
+  return `<div class="nag__rays"></div><div class="nag__wheel" id="nagWheel"><div class="nag__rotor">${wheelSvg(w.segments, { uid: 'nag' })}</div></div>
     <div class="nag__copy"><p class="nag__big"><span class="mono">${w.blanksPerSpin}</span>&nbsp;Nieten<br>=&nbsp;1×&nbsp;Glücksrad</p>
     ${beamer.text ? `<p class="nag__small">${esc(beamer.text)}</p>` : ''}</div>`;
 }
@@ -158,7 +148,7 @@ function showNag(ms) {
   if (showing) return;
   const el = $('#nag');
   clearTimeout(nagHide);
-  el.innerHTML = nagHtml(); el.hidden = false; el.classList.remove('is-out');
+  el.innerHTML = nagHtml(); bulbRing($('#nagWheel'), 24); el.hidden = false; el.classList.remove('is-out');
   if (ms) nagHide = setTimeout(hideNag, ms);
 }
 function hideNag() {
@@ -170,7 +160,7 @@ function applyBeamer(b) {
   const changedKey = JSON.stringify([b.promo, b.every, b.dur, b.mode]) !== JSON.stringify([beamer.promo, beamer.every, beamer.dur, beamer.mode]);
   beamer = b;
   for (const k of ['spot', 'counter', 'recent', 'strip', 'ticker']) document.body.classList.toggle(`hide-${k}`, b.show?.[k] === false);
-  if (!changedKey && !$('#nag').hidden && b.mode === 'wheel') { $('#nag').innerHTML = nagHtml(); return; }
+  if (!changedKey && !$('#nag').hidden && b.mode === 'wheel') { $('#nag').innerHTML = nagHtml(); bulbRing($('#nagWheel'), 24); return; }
   if (!changedKey) return;
   clearInterval(nagTimer); clearTimeout(nagHide);
   if (b.mode === 'wheel') { showNag(0); return; }
@@ -244,6 +234,7 @@ setTimeout(() => $('#start')?.classList.add('is-quiet'), 30000);
 addEventListener('resize', () => requestAnimationFrame(autoScroll));
 
 keepAwake();
+bulbFrame($('#spotFrame'), { gap: Math.max(34, innerWidth / 44), inset: innerWidth * 0.009 });
 // --- Soundboard (vom Admin ausgelöst) -------------------------------------------------
 const vol = $('#vol'); const muteBtn = $('#muteBtn');
 vol.value = localStorage.getItem('tombola.display.vol') ?? 80;

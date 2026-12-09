@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const { db, getSetting, setSetting, log, now, currentActor, withActor } = require('./db');
 const events = require('./events');
-const { AppError } = require('./tombola');
+const { AppError, changed } = require('./tombola');
 
 const int = (v, name) => {
   const n = Number(v);
@@ -255,7 +255,8 @@ function spin(station, deviceName) {
     db.prepare('INSERT INTO wheel_spins (station, device_name, segment_id, label) VALUES (?,?,?,?)').run(station, clip(deviceName, 40), hit.id, hit.label);
     log('wheel_spin', { role: 'stand', station, details: { label: hit.label } });
     push('wheel_config', wheelConfig);
-    events.send('wheel_spin', { label: hit.label, color: hit.color, nothing: /nichts|niete/i.test(hit.label), at: Date.now() }, 'public');
+    setTimeout(changed, 6500); // öffentliche Seiten erst nach der Rad-Animation aktualisieren
+    events.send('wheel_spin', { id: hit.id, label: hit.label, color: hit.color, nothing: /nichts|niete/i.test(hit.label), at: Date.now() }, 'public');
     return { segmentId: hit.id, label: hit.label, segments: segs, nothing: /nichts|niete/i.test(hit.label) };
   })();
 }

@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#17205B">
+  <meta name="theme-color" content="#0B1038">
   <meta name="description" content="Live: Welche Hauptpreise sind noch im Lostopf?">
   <title>Live-Check · Tombola</title>
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/fair.css">
   <link rel="stylesheet" href="/css/live.css">
 </head>
-<body class="lv">
-  <header class="lv-head">
+<body class="lv velvet">
+  <header class="lv-head" id="head">
     <p><span class="live" id="live">Live</span></p>
-    <h1 id="eventName">Tombola</h1>
+    <h1 id="eventName" class="gold-type">Tombola</h1>
   </header>
   <div class="lv-rush" id="rush" hidden></div>
   <main>
@@ -22,7 +23,8 @@
     <section class="lv-lucky" id="lucky" hidden>
       <div class="lv-lucky__wheel" id="luckyWheel" aria-hidden="true"></div>
       <div><p class="lv-lucky__big"><span class="mono" id="luckyN">10</span> Nieten = 1× Glücksrad</p>
-      <p class="lv-lucky__sub">Wirf deine Nieten nicht weg! Sammeln, am Stand zeigen und drehen.</p></div>
+      <p class="lv-lucky__sub">Wirf deine Nieten nicht weg! Sammeln, am Stand zeigen und drehen.</p>
+      <a class="lv-lucky__link" href="/gluecksrad">Rad live ansehen</a></div>
     </section>
     <h2 class="lv-h">Hauptpreise im Topf</h2>
     <ul class="lv-list" id="prizes"></ul>

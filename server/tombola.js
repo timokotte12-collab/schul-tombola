@@ -584,7 +584,9 @@ function displayState() {
     counts: topCounts(), rush: rushState(), beamer: beamerState(),
     wheel: {
       blanksPerSpin: Number(getSetting('wheel_blanks_per_spin', 10)),
-      segments: db.prepare('SELECT label, color FROM wheel_segments WHERE active = 1 AND weight > 0 AND (stock IS NULL OR stock > 0) ORDER BY sort_order, id').all(),
+      segments: db.prepare('SELECT id, label, color FROM wheel_segments WHERE active = 1 AND weight > 0 AND (stock IS NULL OR stock > 0) ORDER BY sort_order, id').all(),
+      recent: db.prepare('SELECT s.label, s.ts, g.color FROM wheel_spins s LEFT JOIN wheel_segments g ON g.id = s.segment_id ORDER BY s.id DESC LIMIT 8').all(),
+      spins: db.prepare('SELECT COUNT(*) n FROM wheel_spins').get().n,
     },
     totals: { total: s.total || 0, redeemed: s.redeemed || 0, wins: s.wins || 0 },
   };

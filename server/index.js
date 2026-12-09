@@ -63,6 +63,7 @@ app.get('/', (req, res) => res.redirect(req.role === 'admin' ? '/admin' : '/stan
 app.get('/login', page('login.html'));
 app.get('/display', page('display.html'));
 app.get('/live', page('live.html'));
+app.get(['/gluecksrad', '/gl%C3%BCcksrad', '/glücksrad', '/rad'], page('wheel.html'));
 app.get('/verkauf', auth.requirePage('stand'), page('verkauf.html'));
 // Hinter Cloudflare/Nginx kommt die Anfrage als http an – öffentliches Schema aus dem Proxy-Header
 const proto = (req) => (String(req.get('x-forwarded-proto') || '').split(',')[0].trim() === 'https' ? 'https' : req.protocol);

@@ -299,3 +299,85 @@
 .hide-recent.hide-counter .d-side { display: none; }
 .hide-recent.hide-counter .d-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spot" "strip"; }
 .hide-recent.hide-counter.hide-strip .d-main { grid-template-areas: "spot"; }
+
+/* ==========================================================================
+   Nachtkirmes-Überarbeitung: Samt, Blattgold, Leuchtreklame
+   (überschreibt die Blöcke oben – fair.css liefert Tokens + Birnen)
+   ========================================================================== */
+.display {
+  --stage: #151C5E; --stage-2: #1E2775; --stage-3: #34409A; --muted: #B4BCEA; --ink-blue: #0E1440;
+  background-color: var(--velvet);
+  background-image:
+    radial-gradient(ellipse 45% 70% at 12% -15%, rgb(255 210 63 / .13), transparent 70%),
+    radial-gradient(ellipse 45% 70% at 88% -15%, rgb(255 79 139 / .15), transparent 70%),
+    radial-gradient(ellipse 110% 90% at 50% 45%, #1A2270 0%, var(--velvet) 78%);
+  background-size: auto;
+}
+.d-head h1 { color: transparent; text-shadow: none; text-transform: none; font-size: clamp(2.2rem, 5.4vw, 7.6rem); line-height: .86; letter-spacing: -.01em; }
+.d-progress__nums span { text-transform: none; letter-spacing: .01em; font-size: max(12px, .95vw); }
+.d-progress__bar { height: 1.1vw; background: var(--ink-blue); border: 2px solid var(--stage-3); box-shadow: inset 0 .2vw .4vw rgb(0 0 0 / .5); }
+.d-progress__bar i { background: var(--gold-leaf); box-shadow: 0 0 1vw rgb(255 210 63 / .45); }
+
+/* Rampenlicht = Leuchtreklame-Schild: Tinte-Rahmen mit Birnen, Papier innen */
+.spot-frame {
+  grid-area: spot; position: relative; z-index: 1; pointer-events: none; border-radius: 1.6vw;
+  --bulb-size: max(9px, .78vw);
+}
+.spot {
+  -webkit-mask: none; mask: none;
+  border: 1.8vw solid var(--ink-blue); border-radius: 1.6vw; padding: 1.6vw 2.4vw;
+  background: radial-gradient(ellipse 80% 90% at 30% 20%, #FFFAEC, var(--cream) 60%, #F6E6BF);
+  box-shadow: 0 0 0 .28vw var(--bulb), .9vw .9vw 0 .28vw var(--pink), 0 2.4vw 5vw rgb(0 0 0 / .55);
+}
+.spot__kicker { font-weight: 800; }
+.spot__title { color: var(--ink-blue); letter-spacing: -.01em; }
+.spot__img { border-radius: 1vw; border-width: .28vw; box-shadow: .55vw .55vw 0 var(--mint), 0 1.2vw 2.4vw rgb(14 20 64 / .35); }
+.hide-spot .spot-frame { display: none; }
+
+/* Zähler: Losabschnitte mit Stanzloch */
+.counter__head, .recent h2, .d-title { text-transform: none; letter-spacing: .01em; font-size: clamp(1rem, 1.3vw, 1.9rem); color: var(--muted); }
+.counter__tile {
+  position: relative; background: linear-gradient(160deg, var(--stage-2), var(--ink-blue)); border: 1px solid var(--stage-3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 1vw 2vw rgb(0 0 0 / .3);
+}
+.counter__tile::after { content: ''; position: absolute; right: 1.1vw; top: 1.1vw; width: .9vw; height: .9vw; border-radius: 50%; background: var(--velvet); box-shadow: inset 0 .15vw .2vw rgb(0 0 0 / .5); }
+.counter__tile.is-main { background: linear-gradient(160deg, #5BE6C0, var(--mint) 55%, #1FB08A); border: 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), .5vw .5vw 0 var(--bulb), 0 1vw 2vw rgb(0 0 0 / .3); }
+.counter__tile span { text-transform: none; font-stretch: 78%; }
+
+.recent li { background: rgb(14 20 64 / .75); border: 1px solid var(--stage-3); box-shadow: 0 .6vw 1.4vw rgb(0 0 0 / .25); }
+.recent li:first-child { border-color: var(--bulb); box-shadow: 0 0 0 1px var(--bulb), 0 0 1.6vw rgb(255 210 63 / .2); }
+
+.pcard { background: rgb(14 20 64 / .75); border: 1px solid var(--stage-3); }
+.pcard__img.ph { background: linear-gradient(160deg, #5BE6C0, var(--mint)); }
+.d-title::after { background: linear-gradient(90deg, var(--bulb), transparent); height: 1px; opacity: .5; }
+.d-foot { background: rgb(11 16 56 / .92); border-top: 1px solid var(--stage-3); box-shadow: 0 -1px 0 rgb(255 210 63 / .35); }
+
+/* Glücksrad-Werbung: Birnen-Ring statt Kreisrand, Rad dreht ruhig und bremst */
+.nag { background: radial-gradient(ellipse 90% 90% at 30% 50%, #FF6FA0, var(--pink) 55%, #D92F6B); }
+.nag__rays { opacity: .6; }
+.nag__wheel { width: min(100%, 60vh); border: 0; background: none; box-shadow: none; animation: none; --bulb-size: max(10px, 1.1vw); }
+.nag__wheel::before {
+  content: ''; position: absolute; inset: -5.5%; border-radius: 50%;
+  background: conic-gradient(from 200deg, #B8222F, #E0364B, #8E1622, #D12E42, #B8222F, #E0364B, #8E1622, #B8222F);
+  box-shadow: 0 0 0 .5vw var(--bulb), 0 0 0 .9vw var(--ink-blue), 1.4vw 1.4vw 0 .9vw var(--ink-blue);
+}
+.nag__wheel > .bulbs { inset: -2.8%; }
+.nag__rotor { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 .4vw var(--ink-blue); animation: nag-spin 9s var(--ease-in-out) infinite; }
+.nag__rotor svg { display: block; width: 100%; height: 100%; }
+.nag__rotor text { font-family: var(--f-sans); font-stretch: 80%; }
+.nag__wheel::after {
+  content: ''; position: absolute; left: 50%; top: -9%; width: 9%; aspect-ratio: 3 / 4; translate: -50% 0; z-index: 2;
+  background: linear-gradient(90deg, #FFF1B8, var(--bulb) 50%, #C98A00); clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+  filter: drop-shadow(0 .4vw .4vw rgb(0 0 0 / .4));
+}
+@keyframes nag-spin { 0% { rotate: 0deg; } 55%, 100% { rotate: 1080deg; } }
+.nag__big .mono { box-shadow: .3vw .3vw 0 var(--bulb); }
+
+.spun { box-shadow: 0 0 0 .3vw var(--bulb), .9vw .9vw 0 .3vw var(--c); border-width: .35vw; }
+
+/* Gewinn-Show: Samt statt flacher Fläche */
+.win { background: radial-gradient(ellipse 80% 80% at 50% 50%, #1E2775, var(--velvet) 75%); }
+.win__label { text-transform: none; letter-spacing: 0; }
+.win__ticket { box-shadow: 0 0 0 .3vw var(--bulb), 0 1.5vw 0 rgb(0 0 0 / .35); }
+
+@media (prefers-reduced-motion: reduce) { .nag__rotor { animation: none; } }
