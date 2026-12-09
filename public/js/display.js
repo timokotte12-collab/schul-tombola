@@ -28,6 +28,7 @@ function renderState(s) {
   renderTension(s.counts || []);
   if (s.rush) renderRush(s.rush);
   renderRecent(s.lastWins || []);
+  renderLucky(s.wheel);
 
   const available = s.prizes.filter((p) => p.remaining > 0);
   $('#potCount').textContent = available.reduce((n, p) => n + p.remaining, 0) || '';
@@ -132,6 +133,57 @@ function renderTicker(s) {
   }
 }
 
+// --- Glücksrad-Werbung -----------------------------------------------------------------
+const onDark = (hex) => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 150; };
+function wheelSvg(segs) {
+  if (!segs.length) segs = ['#FFD23F', '#FF4F8B', '#2FD3A7', '#FFF4DC', '#FFD23F', '#FF4F8B', '#2FD3A7', '#FFF4DC'].map((color) => ({ color, label: '' }));
+  const n = segs.length; const a = 360 / n;
+  const pt = (deg) => [100 + 100 * Math.sin((deg * Math.PI) / 180), 100 - 100 * Math.cos((deg * Math.PI) / 180)];
+  return `<svg viewBox="0 0 200 200">${segs.map((sg, i) => {
+    const [x1, y1] = pt(i * a); const [x2, y2] = pt((i + 1) * a);
+    return `<path d="M100 100 L${x1} ${y1} A100 100 0 ${a > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${esc(sg.color)}" stroke="#0E1440" stroke-width="1.5"/>
+      <text x="100" y="22" transform="rotate(${i * a + a / 2} 100 100)" text-anchor="middle" font-size="${n > 8 ? 8 : 10}" font-weight="800" fill="${onDark(sg.color) ? '#fff' : '#0E1440'}">${esc(sg.label.length > 14 ? sg.label.slice(0, 13) + '…' : sg.label)}</text>`;
+  }).join('')}<circle cx="100" cy="100" r="16" fill="#0E1440"/><circle cx="100" cy="100" r="8" fill="#FFD23F"/></svg>`;
+}
+let luckyKey = '';
+function renderLucky(w) {
+  if (!w) return;
+  const key = JSON.stringify(w);
+  if (key === luckyKey) return;
+  luckyKey = key;
+  $('#luckyN').textContent = w.blanksPerSpin;
+  $('#luckyRotor').innerHTML = wheelSvg(w.segments);
+  $('#luckyStubs').innerHTML = Array.from({ length: Math.min(w.blanksPerSpin, 20) }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '<b>= 1× drehen</b>';
+  const bulbs = $('.lucky__bulbs');
+  if (!bulbs.childElementCount) bulbs.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+}
+
+// Alle 75 s: Vollbild-Erinnerung (7 s) – Nieten aufheben!
+const NAG_EVERY = 75000; const NAG_MS = 7000;
+function nag() {
+  if (showing || !lastState?.wheel?.segments?.length) return;
+  const n = lastState.wheel.blanksPerSpin;
+  const el = $('#nag');
+  el.innerHTML = `<div class="nag__rays"></div><div class="nag__wheel">${wheelSvg(lastState.wheel.segments)}</div>
+    <div class="nag__copy"><p class="nag__big"><span class="mono">${n}</span>&nbsp;Nieten<br>=&nbsp;1×&nbsp;Glücksrad</p>
+    <p class="nag__small">Wirf deine Nieten nicht weg! Sammeln, am Stand abgeben, drehen, gewinnen.</p></div>`;
+  el.hidden = false; el.classList.remove('is-out');
+  setTimeout(() => { el.classList.add('is-out'); setTimeout(() => { el.hidden = true; el.innerHTML = ''; }, 600); }, NAG_MS);
+}
+setInterval(nag, NAG_EVERY);
+
+// Jemand hat am Stand gedreht -> kurz groß zeigen
+function showSpin(r) {
+  if (showing) return;
+  const el = $('#spun');
+  el.style.setProperty('--c', r.color || '#FFD23F');
+  el.innerHTML = `<p class="spun__k">Glücksrad</p><p class="spun__t">${r.nothing ? 'Knapp daneben – nächstes Mal!' : esc(r.label)}</p>`;
+  el.hidden = false; el.classList.remove('is-out');
+  if (!r.nothing) { sound.play('win'); confetti({ colors: [r.color || '#FFD23F', '#FF4F8B', '#2FD3A7'], count: 140, origin: { x: 0.8, y: 0.5 } }); }
+  clearTimeout(showSpin.t);
+  showSpin.t = setTimeout(() => { el.classList.add('is-out'); setTimeout(() => { el.hidden = true; }, 500); }, 6000);
+}
+
 // --- Gewinn-Show --------------------------------------------------------------------
 function enqueue(w) { queue.push(w); if (!showing) next(); }
 
@@ -208,4 +260,5 @@ live('public', {
   main_win: enqueue,
   sound: playBoard,
   rush: renderRush,
+  wheel_spin: (r) => setTimeout(() => showSpin(r), 4200),
 }, $('#live'));

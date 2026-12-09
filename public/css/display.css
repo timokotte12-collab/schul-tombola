@@ -4,13 +4,16 @@
    Lesbar aus 15 m: Haupttexte ≥ 2.5vw, hohe Kontraste, wenig Kleinkram.
    ========================================================================== */
 .display {
-  --stage: #120F0B; --stage-2: #1D1913; --stage-3: #2A251C; --cream: #F6F0E2; --muted: #b9ae98;
+  --stage: #17205B; --stage-2: #212C74; --stage-3: #33408F; --cream: #FFF4DC; --muted: #AEB7E8;
+  --bulb: #FFD23F; --pink: #FF4F8B; --mint: #2FD3A7; --ink-blue: #0E1440; --gold: #FFD23F;
   --pad: 2.6vw;
   background: var(--stage); color: var(--cream); height: 100dvh; overflow: hidden;
   display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); cursor: none;
   background-image:
-    radial-gradient(ellipse 60% 55% at 30% 45%, rgb(255 197 49 / .10), transparent 70%),
-    radial-gradient(ellipse 80% 60% at 50% -10%, #3a2d12 0%, transparent 70%);
+    radial-gradient(circle at 1.2vw 1.2vw, rgb(255 255 255 / .06) .18vw, transparent .2vw),
+    radial-gradient(ellipse 70% 60% at 75% 40%, rgb(255 79 139 / .16), transparent 70%),
+    radial-gradient(ellipse 80% 60% at 20% -10%, #2A3A9E 0%, transparent 70%);
+  background-size: 2.4vw 2.4vw, auto, auto;
 }
 .display:hover { cursor: default; }
 .display .live { color: var(--muted); font-size: max(12px, .85vw); }
@@ -212,3 +215,123 @@
 .sfx-flash.is-on { animation: sfx 2.4s var(--ease-out); }
 @keyframes sfx { 0% { opacity: 0; transform: scale(.4) rotate(-15deg); } 15% { opacity: 1; transform: scale(1.15); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-2vw); } }
 .d-start.is-quiet { opacity: 0; transition: opacity .3s; } .display:hover .d-start.is-quiet { opacity: 1; }
+
+
+/* ==========================================================================
+   Kirmes-Look: Nachtblau, Glühbirnen-Gelb, Zuckerwatte-Pink, Minze
+   ========================================================================== */
+.d-head h1 { color: var(--bulb); text-shadow: 0 0 1.4vw rgb(255 210 63 / .45), .25vw .25vw 0 var(--pink); letter-spacing: .01em; }
+.d-progress__bar { background: var(--ink-blue); border: 2px solid var(--stage-3); }
+.d-progress__bar i { background: repeating-linear-gradient(-45deg, var(--bulb) 0 .8vw, #FFE58A .8vw 1.6vw); }
+
+/* Rampenlicht als großes Los (Papier mit Perforation) */
+.spot {
+  background: var(--cream); color: var(--ink-blue); border: 0; border-radius: 1.2vw;
+  box-shadow: .7vw .7vw 0 var(--pink);
+  -webkit-mask: radial-gradient(circle at 0 50%, transparent 1.6vw, #000 1.65vw) left / 51% 100% no-repeat,
+                radial-gradient(circle at 100% 50%, transparent 1.6vw, #000 1.65vw) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle at 0 50%, transparent 1.6vw, #000 1.65vw) left / 51% 100% no-repeat,
+                radial-gradient(circle at 100% 50%, transparent 1.6vw, #000 1.65vw) right / 51% 100% no-repeat;
+  padding: 2vw 3.4vw;
+}
+.spot__kicker { color: var(--pink); letter-spacing: .08em; text-transform: none; font-size: clamp(1rem, 1.5vw, 2rem); }
+.spot__desc { color: #3A447E; }
+.spot__sponsor { color: #3A447E; } .spot__sponsor b { color: var(--ink-blue); }
+.spot__left { background: var(--ink-blue); color: var(--bulb); }
+.spot__img { border-color: var(--ink-blue); box-shadow: .5vw .5vw 0 var(--mint); }
+.spot__img.ph { background: radial-gradient(circle at 30% 25%, #FFE58A, var(--bulb) 55%, #E8A900); color: var(--ink-blue); }
+.spot__dots i { background: #D8CCAE; } .spot__dots i.on { background: var(--pink); }
+.spot__done b { color: var(--pink); } .spot__done span { color: #3A447E; }
+
+/* Seitenleiste: Glücksrad oben, Zähler unten */
+.d-side { grid-template-rows: minmax(0, 1fr) auto; gap: 1.2vw; }
+.counter { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.counter__head { display: none; }
+.counter__tile { background: var(--ink-blue); border-color: var(--stage-3); padding: .9vw 1.2vw; }
+.counter__tile b { font-size: clamp(2.2rem, 4.6vw, 7rem); }
+.counter__tile span { font-size: clamp(.9rem, 1.2vw, 1.7rem); }
+.counter__tile.is-main { background: var(--mint); border-color: var(--mint); color: var(--ink-blue); }
+
+/* Das Glücksrad-Schild: Lichterkette läuft, Rad dreht sich, nicht zu übersehen */
+.lucky {
+  position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 1.4vw;
+  padding: 2vw 1.8vw; border-radius: 1.6vw; background: var(--pink); color: var(--ink-blue);
+  box-shadow: inset 0 0 0 .35vw var(--ink-blue), .7vw .7vw 0 var(--bulb);
+  animation: lucky-nudge 4s ease-in-out infinite;
+}
+@keyframes lucky-nudge { 0%, 82%, 100% { transform: none; } 86% { transform: rotate(-1.2deg) scale(1.02); } 90% { transform: rotate(1.2deg) scale(1.02); } 94% { transform: rotate(-.6deg); } }
+.lucky__bulbs { position: absolute; inset: .7vw; pointer-events: none; }
+.lucky__bulbs i {
+  position: absolute; width: .7vw; height: .7vw; min-width: 6px; min-height: 6px; border-radius: 50%; background: #FFF4DC;
+  animation: bulb 1.2s steps(1) infinite; animation-delay: calc(var(--i) * -0.15s);
+}
+/* 28 Birnen rundherum: 9 oben, 5 rechts, 9 unten, 5 links */
+.lucky__bulbs i:nth-child(-n+9) { top: 0; left: calc((var(--i)) * 12.5% - .35vw); }
+.lucky__bulbs i:nth-child(n+10):nth-child(-n+14) { right: 0; top: calc((var(--i) - 8) * 16.6% - .35vw); }
+.lucky__bulbs i:nth-child(n+15):nth-child(-n+23) { bottom: 0; left: calc((22 - var(--i)) * 12.5% - .35vw); }
+.lucky__bulbs i:nth-child(n+24) { left: 0; top: calc((28 - var(--i)) * 16.6% - .35vw); }
+@keyframes bulb { 0% { background: var(--bulb); box-shadow: 0 0 .9vw var(--bulb); } 50% { background: #FFF4DC; box-shadow: none; } }
+.lucky__wheel { position: relative; aspect-ratio: 1; width: 100%; max-height: 100%; justify-self: center; }
+.lucky__rotor { position: absolute; inset: 0; border-radius: 50%; border: .45vw solid var(--ink-blue); background: var(--ink-blue); animation: spin 14s linear infinite; }
+.lucky__rotor svg { display: block; width: 100%; height: 100%; }
+.lucky__pin { position: absolute; top: -1.1vw; left: 50%; translate: -50% 0; width: 0; height: 0; border-left: 1.1vw solid transparent; border-right: 1.1vw solid transparent; border-top: 2vw solid var(--bulb); filter: drop-shadow(0 .2vw 0 var(--ink-blue)); }
+.lucky__text { display: grid; gap: .8vw; min-width: 0; }
+.lucky__head { font-size: clamp(1.6rem, 2.9vw, 4.4rem); font-stretch: 75%; font-weight: 800; line-height: .92; text-wrap: balance; }
+.lucky__n {
+  display: inline-grid; place-items: center; min-width: 1.35em; padding: 0 .15em; border-radius: .2em; margin-right: .1em;
+  background: var(--ink-blue); color: var(--bulb); font-family: var(--f-mono); letter-spacing: -.04em;
+  animation: n-pulse 1.4s ease-in-out infinite;
+}
+@keyframes n-pulse { 50% { transform: scale(1.12) rotate(-4deg); } }
+.lucky__stubs { display: flex; flex-wrap: wrap; align-items: center; gap: .35vw; }
+.lucky__stubs i {
+  width: 1.05vw; height: 1.6vw; border-radius: .25vw; background: var(--cream); border: .15vw solid var(--ink-blue);
+  animation: stub 3s ease-in-out infinite; animation-delay: calc(var(--i) * .12s);
+}
+.lucky__stubs b { margin-left: .6vw; font-size: clamp(1rem, 1.6vw, 2.3rem); font-weight: 800; white-space: nowrap; }
+@keyframes stub { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-.6vw) rotate(-8deg); background: var(--bulb); } }
+.lucky__sub { font-size: clamp(.9rem, 1.15vw, 1.7rem); font-weight: 700; line-height: 1.2; max-width: 32ch; }
+
+/* Preisleiste */
+.d-title { color: var(--muted); }
+.d-title span { background: var(--bulb); color: var(--ink-blue); }
+.pcard { background: var(--ink-blue); border-color: var(--stage-3); }
+.pcard__img.ph { background: var(--mint); color: var(--ink-blue); }
+.pcard__left { background: var(--bulb); color: var(--ink-blue); }
+.d-foot { background: var(--ink-blue); border-top: .3vw solid var(--bulb); }
+.ticker .sep { color: var(--pink); }
+
+/* Vollbild-Erinnerung */
+.nag { position: fixed; inset: 0; z-index: 95; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 4vw; padding: 5vw 6vw; overflow: hidden; background: var(--pink); color: var(--ink-blue); animation: nag-in .55s var(--ease-spring); }
+.nag[hidden] { display: none; }
+.nag.is-out { animation: nag-out .6s var(--ease-out) forwards; }
+@keyframes nag-in { from { clip-path: circle(0 at 30% 50%); } to { clip-path: circle(150% at 30% 50%); } }
+@keyframes nag-out { to { opacity: 0; transform: scale(1.05); } }
+.nag__rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg at 30% 50%, rgb(255 210 63 / .55) 0 6deg, transparent 6deg 12deg); animation: spin 40s linear infinite; }
+.nag__wheel { position: relative; aspect-ratio: 1; width: min(100%, 74vh); justify-self: center; border-radius: 50%; border: 1vw solid var(--ink-blue); background: var(--ink-blue); box-shadow: 1.2vw 1.2vw 0 var(--bulb); animation: spin 3.5s cubic-bezier(.2,.7,.3,1) infinite; }
+.nag__wheel svg { display: block; width: 100%; height: 100%; }
+.nag__copy { position: relative; display: grid; gap: 2vw; }
+.nag__big { font-size: clamp(3rem, 8.4vw, 13rem); font-weight: 800; font-stretch: 75%; line-height: .86; }
+.nag__big .mono { display: inline-block; background: var(--ink-blue); color: var(--bulb); padding: 0 .12em; border-radius: .1em; letter-spacing: -.05em; }
+.nag__small { font-size: clamp(1.2rem, 2.4vw, 3.4rem); font-weight: 800; line-height: 1.1; max-width: 22ch; }
+
+/* Ergebnis vom Stand */
+.spun { position: fixed; right: 2.6vw; top: 9vw; z-index: 92; padding: 1.4vw 2.4vw; border-radius: 1.4vw; background: var(--cream); color: var(--ink-blue); border: .4vw solid var(--ink-blue); box-shadow: .8vw .8vw 0 var(--c); animation: spun-in .6s var(--ease-spring); max-width: 40vw; }
+.spun[hidden] { display: none; }
+.spun.is-out { animation: nag-out .5s var(--ease-out) forwards; }
+@keyframes spun-in { from { transform: translateX(60vw) rotate(8deg); } }
+.spun__k { font-size: clamp(1rem, 1.4vw, 2rem); font-weight: 800; color: var(--pink); }
+.spun__t { font-size: clamp(2rem, 4.4vw, 6.4rem); font-weight: 800; font-stretch: 75%; line-height: .95; }
+
+.win { background: var(--stage); }
+.win__prize > div { background: rgb(14 20 64 / .9); }
+
+@media (max-aspect-ratio: 4/3) {
+  .d-side { grid-template-rows: auto auto; }
+  .lucky { min-height: 26vh; }
+  .nag { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .nag__wheel { width: 50vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lucky, .lucky__rotor, .lucky__bulbs i, .lucky__n, .lucky__stubs i, .nag, .nag__rays, .nag__wheel, .spun { animation: none; }
+}

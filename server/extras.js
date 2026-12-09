@@ -255,6 +255,7 @@ function spin(station, deviceName) {
     db.prepare('INSERT INTO wheel_spins (station, device_name, segment_id, label) VALUES (?,?,?,?)').run(station, clip(deviceName, 40), hit.id, hit.label);
     log('wheel_spin', { role: 'stand', station, details: { label: hit.label } });
     push('wheel_config', wheelConfig);
+    events.send('wheel_spin', { label: hit.label, color: hit.color, nothing: /nichts|niete/i.test(hit.label), at: Date.now() }, 'public');
     return { segmentId: hit.id, label: hit.label, segments: segs, nothing: /nichts|niete/i.test(hit.label) };
   })();
 }

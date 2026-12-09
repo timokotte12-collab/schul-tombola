@@ -559,6 +559,10 @@ function displayState() {
     eventName: getSetting('event_name', 'Tombola'),
     prizes, lastWins, sponsors,
     counts: topCounts(), rush: rushState(),
+    wheel: {
+      blanksPerSpin: Number(getSetting('wheel_blanks_per_spin', 10)),
+      segments: db.prepare('SELECT label, color FROM wheel_segments WHERE active = 1 AND weight > 0 AND (stock IS NULL OR stock > 0) ORDER BY sort_order, id').all(),
+    },
     totals: { total: s.total || 0, redeemed: s.redeemed || 0, wins: s.wins || 0 },
   };
 }
