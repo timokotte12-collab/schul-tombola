@@ -733,6 +733,9 @@ async function renderSettings() {
         <div class="stack">
           <button class="btn" data-reset="testrun">Testdaten zurücksetzen</button>
           <p class="muted" style="margin:-4px 0 6px">Alle Lose wieder offen, Preis-Tausche rückgängig, Protokolle geleert. Preise, Farben, Zonen und Zuweisungen bleiben.</p>
+          <label class="btn" for="restoreFile">Backup einspielen (.db)</label>
+          <input type="file" id="restoreFile" accept=".db,application/octet-stream" hidden>
+          <p class="muted" style="margin:-4px 0 6px">Ersetzt alle Daten durch die Backup-Datei. Der jetzige Stand wird vorher auf dem Server gesichert. Die App startet kurz neu.</p>
           <button class="btn" data-reset="demo">Demo-Daten laden</button>
           <button class="btn btn--danger" data-reset="all">Alles löschen: Lose, Preise, Protokoll</button>
         </div>
@@ -952,6 +955,27 @@ $('#tab-settings').addEventListener('click', async (e) => {
       all ? 'Alle Lose, Preise (inkl. Bilder) und das Protokoll werden unwiderruflich gelöscht. Farben, Kategorien und Einstellungen bleiben.'
         : 'Alle Lose werden wieder „offen". Preis-Zuweisungen bleiben erhalten.', { word: true, okLabel: all ? 'Endgültig löschen' : 'Zurücksetzen' });
     if (word) await run(() => api('/api/admin/reset', { method: 'POST', body: { mode: b.dataset.reset, confirm: word } }), 'Erledigt');
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'restoreFile') return;
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const r = await confirmDlg('Backup einspielen?', `Alle aktuellen Daten werden durch „${file.name}“ ersetzt. Der jetzige Stand wird vorher auf dem Server gesichert. Die App ist danach ein paar Sekunden nicht erreichbar.`, { pin: true, okLabel: 'Backup einspielen' });
+  if (!r) return;
+  const form = new FormData();
+  form.append('pin', r.pin);
+  form.append('file', file);
+  if (await run(() => api('/api/admin/restore', { method: 'POST', form }), 'Backup wird eingespielt, App startet neu …')) {
+    const t0 = Date.now();
+    await new Promise((ok) => setTimeout(ok, 2500));
+    while (Date.now() - t0 < 60000) {
+      try { if ((await fetch('/api/settings')).ok) return location.reload(); } catch {}
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+    toast('Server antwortet nicht. Läuft der Dienst neu an?', 'error');
   }
 });
 

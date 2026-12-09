@@ -7,7 +7,19 @@ const config = require('./config');
 fs.mkdirSync(config.dataDir, { recursive: true });
 fs.mkdirSync(config.uploadDir, { recursive: true });
 
-const db = new Database(path.join(config.dataDir, 'tombola.db'));
+// Backup einspielen: liegt ein geprüftes restore-pending.db bereit, wird es vor dem Öffnen
+// eingesetzt. Der alte Stand bleibt als tombola-vor-restore-<Zeit>.db liegen.
+const dbFile = path.join(config.dataDir, 'tombola.db');
+const pending = path.join(config.dataDir, 'restore-pending.db');
+if (fs.existsSync(pending)) {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  if (fs.existsSync(dbFile)) fs.renameSync(dbFile, path.join(config.dataDir, `tombola-vor-restore-${stamp}.db`));
+  for (const ext of ['-wal', '-shm']) fs.rmSync(dbFile + ext, { force: true });
+  fs.renameSync(pending, dbFile);
+  console.log(`[db] Backup eingespielt, alter Stand: tombola-vor-restore-${stamp}.db`);
+}
+
+const db = new Database(dbFile);
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');

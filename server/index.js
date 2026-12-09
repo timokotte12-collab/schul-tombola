@@ -307,6 +307,29 @@ admin.get('/backup', async (req, res, next) => {
   } catch (e) { fs.unlink(tmp, () => {}); next(e); }
 });
 
+// Backup einspielen: Datei prüfen, als restore-pending.db ablegen, App neu starten.
+// Den Tausch macht db.js beim Start (der laufende Prozess hält die DB offen).
+const restoreUpload = multer({ dest: config.dataDir, limits: { fileSize: 500 * 1024 * 1024, files: 1 } }).single('file');
+admin.post('/restore', restoreUpload, (req, res, next) => {
+  const tmp = req.file?.path;
+  try {
+    adminPin(req);
+    if (!tmp) throw new T.AppError('Keine Datei ausgewählt', 400);
+    const head = Buffer.alloc(16); const fd = fs.openSync(tmp, 'r'); fs.readSync(fd, head, 0, 16, 0); fs.closeSync(fd);
+    if (head.subarray(0, 15).toString('latin1') !== 'SQLite format 3') throw new T.AppError('Das ist keine Tombola-Backup-Datei (.db)', 400);
+    const check = new (require('better-sqlite3'))(tmp, { readonly: true, fileMustExist: true });
+    try {
+      if (check.pragma('integrity_check', { simple: true }) !== 'ok') throw new T.AppError('Die Backup-Datei ist beschädigt', 400);
+      const tables = new Set(check.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
+      for (const t of ['colors', 'tickets', 'prizes', 'settings']) if (!tables.has(t)) throw new T.AppError('Die Datei ist kein Tombola-Backup', 400);
+    } finally { check.close(); }
+    fs.renameSync(tmp, path.join(config.dataDir, 'restore-pending.db'));
+    log('admin_restore', { role: 'admin' });
+    res.json({ ok: true });
+    setTimeout(() => { try { db.pragma('wal_checkpoint(TRUNCATE)'); db.close(); } catch {} process.exit(0); }, 400);
+  } catch (e) { if (tmp) fs.unlink(tmp, () => {}); next(e); }
+});
+
 // Zurücksetzen (Bestätigungswort Pflicht)
 admin.post('/reset', wrap((req) => {
   const { mode, confirm } = req.body;
