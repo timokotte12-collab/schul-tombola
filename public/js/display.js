@@ -28,7 +28,6 @@ function renderState(s) {
   renderTension(s.counts || []);
   if (s.rush) renderRush(s.rush);
   renderRecent(s.lastWins || []);
-  renderLucky(s.wheel);
 
   const available = s.prizes.filter((p) => p.remaining > 0);
   $('#potCount').textContent = available.reduce((n, p) => n + p.remaining, 0) || '';
@@ -145,21 +144,8 @@ function wheelSvg(segs) {
       <text x="100" y="22" transform="rotate(${i * a + a / 2} 100 100)" text-anchor="middle" font-size="${n > 8 ? 8 : 10}" font-weight="800" fill="${onDark(sg.color) ? '#fff' : '#0E1440'}">${esc(sg.label.length > 14 ? sg.label.slice(0, 13) + '…' : sg.label)}</text>`;
   }).join('')}<circle cx="100" cy="100" r="16" fill="#0E1440"/><circle cx="100" cy="100" r="8" fill="#FFD23F"/></svg>`;
 }
-let luckyKey = '';
-function renderLucky(w) {
-  if (!w) return;
-  const key = JSON.stringify(w);
-  if (key === luckyKey) return;
-  luckyKey = key;
-  $('#luckyN').textContent = w.blanksPerSpin;
-  $('#luckyRotor').innerHTML = wheelSvg(w.segments);
-  $('#luckyStubs').innerHTML = Array.from({ length: Math.min(w.blanksPerSpin, 20) }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '<b>= 1× drehen</b>';
-  const bulbs = $('.lucky__bulbs');
-  if (!bulbs.childElementCount) bulbs.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
-}
-
-// Alle 75 s: Vollbild-Erinnerung (7 s) – Nieten aufheben!
-const NAG_EVERY = 75000; const NAG_MS = 7000;
+// Alle 35 s: Glücksrad-Werbung über den ganzen Bildschirm (12 s) – Nieten aufheben!
+const NAG_EVERY = 35000; const NAG_MS = 12000;
 function nag() {
   if (showing || !lastState?.wheel?.segments?.length) return;
   const n = lastState.wheel.blanksPerSpin;
@@ -171,6 +157,7 @@ function nag() {
   setTimeout(() => { el.classList.add('is-out'); setTimeout(() => { el.hidden = true; el.innerHTML = ''; }, 600); }, NAG_MS);
 }
 setInterval(nag, NAG_EVERY);
+setTimeout(nag, 6000);
 
 // Jemand hat am Stand gedreht -> kurz groß zeigen
 function showSpin(r) {

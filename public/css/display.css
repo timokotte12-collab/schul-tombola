@@ -243,54 +243,9 @@
 .spot__dots i { background: #D8CCAE; } .spot__dots i.on { background: var(--pink); }
 .spot__done b { color: var(--pink); } .spot__done span { color: #3A447E; }
 
-/* Seitenleiste: Glücksrad oben, Zähler unten */
-.d-side { grid-template-rows: minmax(0, 1fr) auto; gap: 1.2vw; }
-.counter { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
-.counter__head { display: none; }
-.counter__tile { background: var(--ink-blue); border-color: var(--stage-3); padding: .9vw 1.2vw; }
-.counter__tile b { font-size: clamp(2.2rem, 4.6vw, 7rem); }
-.counter__tile span { font-size: clamp(.9rem, 1.2vw, 1.7rem); }
 .counter__tile.is-main { background: var(--mint); border-color: var(--mint); color: var(--ink-blue); }
-
-/* Das Glücksrad-Schild: Lichterkette läuft, Rad dreht sich, nicht zu übersehen */
-.lucky {
-  position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 1.4vw;
-  padding: 2vw 1.8vw; border-radius: 1.6vw; background: var(--pink); color: var(--ink-blue);
-  box-shadow: inset 0 0 0 .35vw var(--ink-blue), .7vw .7vw 0 var(--bulb);
-  animation: lucky-nudge 4s ease-in-out infinite;
-}
-@keyframes lucky-nudge { 0%, 82%, 100% { transform: none; } 86% { transform: rotate(-1.2deg) scale(1.02); } 90% { transform: rotate(1.2deg) scale(1.02); } 94% { transform: rotate(-.6deg); } }
-.lucky__bulbs { position: absolute; inset: .7vw; pointer-events: none; }
-.lucky__bulbs i {
-  position: absolute; width: .7vw; height: .7vw; min-width: 6px; min-height: 6px; border-radius: 50%; background: #FFF4DC;
-  animation: bulb 1.2s steps(1) infinite; animation-delay: calc(var(--i) * -0.15s);
-}
-/* 28 Birnen rundherum: 9 oben, 5 rechts, 9 unten, 5 links */
-.lucky__bulbs i:nth-child(-n+9) { top: 0; left: calc((var(--i)) * 12.5% - .35vw); }
-.lucky__bulbs i:nth-child(n+10):nth-child(-n+14) { right: 0; top: calc((var(--i) - 8) * 16.6% - .35vw); }
-.lucky__bulbs i:nth-child(n+15):nth-child(-n+23) { bottom: 0; left: calc((22 - var(--i)) * 12.5% - .35vw); }
-.lucky__bulbs i:nth-child(n+24) { left: 0; top: calc((28 - var(--i)) * 16.6% - .35vw); }
-@keyframes bulb { 0% { background: var(--bulb); box-shadow: 0 0 .9vw var(--bulb); } 50% { background: #FFF4DC; box-shadow: none; } }
-.lucky__wheel { position: relative; aspect-ratio: 1; width: 100%; max-height: 100%; justify-self: center; }
-.lucky__rotor { position: absolute; inset: 0; border-radius: 50%; border: .45vw solid var(--ink-blue); background: var(--ink-blue); animation: spin 14s linear infinite; }
-.lucky__rotor svg { display: block; width: 100%; height: 100%; }
-.lucky__pin { position: absolute; top: -1.1vw; left: 50%; translate: -50% 0; width: 0; height: 0; border-left: 1.1vw solid transparent; border-right: 1.1vw solid transparent; border-top: 2vw solid var(--bulb); filter: drop-shadow(0 .2vw 0 var(--ink-blue)); }
-.lucky__text { display: grid; gap: .8vw; min-width: 0; }
-.lucky__head { font-size: clamp(1.6rem, 2.9vw, 4.4rem); font-stretch: 75%; font-weight: 800; line-height: .92; text-wrap: balance; }
-.lucky__n {
-  display: inline-grid; place-items: center; min-width: 1.35em; padding: 0 .15em; border-radius: .2em; margin-right: .1em;
-  background: var(--ink-blue); color: var(--bulb); font-family: var(--f-mono); letter-spacing: -.04em;
-  animation: n-pulse 1.4s ease-in-out infinite;
-}
-@keyframes n-pulse { 50% { transform: scale(1.12) rotate(-4deg); } }
-.lucky__stubs { display: flex; flex-wrap: wrap; align-items: center; gap: .35vw; }
-.lucky__stubs i {
-  width: 1.05vw; height: 1.6vw; border-radius: .25vw; background: var(--cream); border: .15vw solid var(--ink-blue);
-  animation: stub 3s ease-in-out infinite; animation-delay: calc(var(--i) * .12s);
-}
-.lucky__stubs b { margin-left: .6vw; font-size: clamp(1rem, 1.6vw, 2.3rem); font-weight: 800; white-space: nowrap; }
-@keyframes stub { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-.6vw) rotate(-8deg); background: var(--bulb); } }
-.lucky__sub { font-size: clamp(.9rem, 1.15vw, 1.7rem); font-weight: 700; line-height: 1.2; max-width: 32ch; }
+.recent li { background: var(--ink-blue); border-color: var(--stage-3); }
+.recent li:first-child { border-color: var(--bulb); }
 
 /* Preisleiste */
 .d-title { color: var(--muted); }
@@ -308,7 +263,7 @@
 @keyframes nag-in { from { clip-path: circle(0 at 30% 50%); } to { clip-path: circle(150% at 30% 50%); } }
 @keyframes nag-out { to { opacity: 0; transform: scale(1.05); } }
 .nag__rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg at 30% 50%, rgb(255 210 63 / .55) 0 6deg, transparent 6deg 12deg); animation: spin 40s linear infinite; }
-.nag__wheel { position: relative; aspect-ratio: 1; width: min(100%, 74vh); justify-self: center; border-radius: 50%; border: 1vw solid var(--ink-blue); background: var(--ink-blue); box-shadow: 1.2vw 1.2vw 0 var(--bulb); animation: spin 3.5s cubic-bezier(.2,.7,.3,1) infinite; }
+.nag__wheel { position: relative; aspect-ratio: 1; width: min(100%, 66vh); justify-self: center; border-radius: 50%; border: 1vw solid var(--ink-blue); background: var(--ink-blue); box-shadow: 1.2vw 1.2vw 0 var(--bulb); animation: spin 3.5s cubic-bezier(.2,.7,.3,1) infinite; }
 .nag__wheel svg { display: block; width: 100%; height: 100%; }
 .nag__copy { position: relative; display: grid; gap: 2vw; }
 .nag__big { font-size: clamp(3rem, 8.4vw, 13rem); font-weight: 800; font-stretch: 75%; line-height: .86; }
@@ -327,11 +282,9 @@
 .win__prize > div { background: rgb(14 20 64 / .9); }
 
 @media (max-aspect-ratio: 4/3) {
-  .d-side { grid-template-rows: auto auto; }
-  .lucky { min-height: 26vh; }
   .nag { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .nag__wheel { width: 50vw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lucky, .lucky__rotor, .lucky__bulbs i, .lucky__n, .lucky__stubs i, .nag, .nag__rays, .nag__wheel, .spun { animation: none; }
+  .nag, .nag__rays, .nag__wheel, .spun { animation: none; }
 }

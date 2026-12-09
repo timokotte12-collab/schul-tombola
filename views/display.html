@@ -37,17 +37,11 @@
   <main class="d-main">
     <section class="spot" id="spot" aria-live="polite"></section>
     <aside class="d-side">
-      <section class="lucky" id="lucky" aria-label="Glücksrad">
-        <div class="lucky__bulbs" aria-hidden="true"></div>
-        <div class="lucky__wheel" aria-hidden="true"><div class="lucky__rotor" id="luckyRotor"></div><i class="lucky__pin"></i></div>
-        <div class="lucky__text">
-          <h2 class="lucky__head"><span class="lucky__n" id="luckyN">10</span> Nieten?<br>Ab ans Glücksrad!</h2>
-          <p class="lucky__stubs" id="luckyStubs" aria-hidden="true"></p>
-          <p class="lucky__sub">Nieten nicht wegwerfen. Am Stand zeigen und einmal drehen.</p>
-        </div>
-      </section>
       <div class="counter" id="tension" aria-live="polite"></div>
-      <ol id="recent" hidden></ol>
+      <section class="recent">
+        <h2>Zuletzt gewonnen</h2>
+        <ol id="recent"></ol>
+      </section>
     </aside>
     <section class="strip">
       <h2 class="d-title">Alle Hauptpreise<span id="potCount"></span></h2>
