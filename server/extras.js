@@ -147,6 +147,33 @@ function deviceTotal(deviceId) {
   return r;
 }
 
+// ============================================================================
+// Wechselgeld-Kasse: Startbestand + Verkäufe = Soll; gezählter Ist-Bestand -> Differenz
+// ============================================================================
+function cashState(deviceId) {
+  const id = clip(deviceId, 64);
+  const d = db.prepare('SELECT * FROM cash_drawers WHERE device_id = ?').get(id) || { device_id: id, float_cents: 0, counted_cents: null, counted_at: null };
+  const mine = deviceTotal(id);
+  const expected = d.float_cents + mine.amount_cents;
+  return { ...d, mine, expected_cents: expected, diff_cents: d.counted_cents === null ? null : d.counted_cents - expected };
+}
+function saveCash({ deviceId, deviceName, float_cents: fl, counted_cents: ct }) {
+  const id = clip(deviceId, 64);
+  if (!/^[\w-]{8,64}$/.test(id)) throw new AppError('Ungültige Geräte-ID');
+  const cents = (v, label) => { const n = int(v, label); if (n < 0 || n > 10000000) throw new AppError(`${label}: 0–100.000 €`); return n; };
+  db.prepare('INSERT INTO cash_drawers (device_id, device_name) VALUES (?, ?) ON CONFLICT(device_id) DO UPDATE SET device_name = excluded.device_name').run(id, clip(deviceName, 40));
+  if (fl !== undefined && fl !== null) db.prepare('UPDATE cash_drawers SET float_cents = ?, updated_at = ? WHERE device_id = ?').run(cents(fl, 'Startbestand'), now(), id);
+  if (ct !== undefined) {
+    if (ct === null) db.prepare('UPDATE cash_drawers SET counted_cents = NULL, counted_at = NULL, counted_by = NULL WHERE device_id = ?').run(id);
+    else db.prepare('UPDATE cash_drawers SET counted_cents = ?, counted_at = ?, counted_by = ? WHERE device_id = ?').run(cents(ct, 'Gezählter Betrag'), now(), currentActor?.() || null, id);
+  }
+  const s = cashState(id);
+  log('cash_update', { details: { device: id, float: s.float_cents, counted: s.counted_cents, diff: s.diff_cents } });
+  push('cash', listCash);
+  return s;
+}
+const listCash = () => db.prepare('SELECT device_id FROM cash_drawers ORDER BY device_name').all().map((r) => cashState(r.device_id));
+
 function salesSummary() {
   const total = db.prepare(`SELECT COUNT(*) sales, COALESCE(SUM(tickets),0) tickets, COALESCE(SUM(amount_cents),0) amount_cents
     FROM sales_logs WHERE voided_at IS NULL`).get();
@@ -277,7 +304,7 @@ function resetExtras() {
 
 module.exports = {
   heartbeat, listDevices, forgetDevice,
-  getPackages, setPackages, createSale, voidSale, deviceTotal, salesSummary, salesOverview,
+  getPackages, setPackages, createSale, voidSale, deviceTotal, salesSummary, salesOverview, cashState, saveCash, listCash,
   listSegments, wheelConfig, saveSegment, deleteSegment, setBlanksPerSpin, spin, wheelStats,
   resetExtras,
 };

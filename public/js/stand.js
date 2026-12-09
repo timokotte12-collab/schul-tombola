@@ -13,6 +13,7 @@ const state = {
   history: JSON.parse(sessionStorage.getItem('tombola.history') || '[]'),
   station: Number(localStorage.getItem('tombola.station')) || null,
   modal: null,              // offenes Sheet (Kasse / PIN / Tausch)
+  batch: null,              // Stapel-Modus: [{ colorId, number }] oder null
 };
 
 const els = {
@@ -111,6 +112,7 @@ function press(k) {
 async function check() {
   if (state.busy || !state.number) return;
   if (!color(state.colorId)) { sound.play('error'); toast('Bitte zuerst die Losfarbe antippen.', 'error'); return; }
+  if (state.batch) return addToBatch();
   state.busy = true;
   try {
     const r = await api('/api/redeem', { method: 'POST', body: { colorId: state.colorId, number: Number(state.number) } });
@@ -123,6 +125,70 @@ async function check() {
     toast(e.message, 'error');
   } finally { state.busy = false; }
 }
+
+// --- Stapel-Modus: viele Lose sammeln, dann in einem Rutsch prüfen ------------------------
+const BATCH_MAX = 60;
+function renderBatch() {
+  const bar = $('#batchBar');
+  $('#batchBtn').setAttribute('aria-pressed', Boolean(state.batch));
+  els.check.innerHTML = state.batch ? 'Zum Stapel <kbd>⏎</kbd>' : 'Los prüfen <kbd>⏎</kbd>';
+  bar.hidden = !state.batch;
+  if (!state.batch) return;
+  const n = state.batch.length;
+  bar.innerHTML = `<div class="batch-bar__head"><b>Stapel: ${n} ${n === 1 ? 'Los' : 'Lose'}</b>
+      <button class="btn btn--sm btn--ghost" data-batch="cancel">Abbrechen</button>
+      <button class="btn btn--sm btn--primary" data-batch="run" ${n ? '' : 'disabled'}>Alle prüfen</button></div>
+    <div class="batch-bar__list">${n ? state.batch.map((b, i) => { const c = color(b.colorId); return `<button class="batch-chip" data-batch-del="${i}" style="--c:${esc(c?.hex || '#999')}" aria-label="${esc(c?.name || '')} ${b.number} entfernen"><i></i>${esc(c?.name || '?')} ${b.number} ×</button>`; }).join('') : '<span class="muted">Farbe wählen, Nummer tippen, Enter. Jedes Los landet hier.</span>'}</div>`;
+}
+function toggleBatch() {
+  if (state.batch?.length && !confirm(`Stapel mit ${state.batch.length} Losen verwerfen?`)) return;
+  state.batch = state.batch ? null : [];
+  renderBatch();
+}
+function addToBatch() {
+  const entry = { colorId: state.colorId, number: Number(state.number) };
+  if (state.batch.some((b) => b.colorId === entry.colorId && b.number === entry.number)) { sound.play('repeat'); toast('Dieses Los ist schon im Stapel', 'error'); }
+  else if (state.batch.length >= BATCH_MAX) { sound.play('error'); toast(`Höchstens ${BATCH_MAX} Lose pro Stapel`, 'error'); }
+  else { state.batch.push(entry); sound.play('tap'); }
+  state.number = ''; renderTicket(); renderBatch();
+}
+async function runBatch() {
+  if (state.busy || !state.batch?.length) return;
+  state.busy = true;
+  const list = state.batch; const out = [];
+  const bar = $('#batchBar');
+  for (const [i, b] of list.entries()) {
+    bar.querySelector('b').textContent = `Prüfe ${i + 1} von ${list.length} …`;
+    try { out.push({ ...b, r: await api('/api/redeem', { method: 'POST', body: b }) }); }
+    catch (e) { out.push({ ...b, error: e.message }); }
+  }
+  device.mark();
+  state.busy = false; state.batch = null; renderBatch();
+  const wins = out.filter((o) => o.r?.result === 'win');
+  const blanks = out.filter((o) => o.r?.result === 'blank');
+  const rest = out.filter((o) => !['win', 'blank'].includes(o.r?.result));
+  for (const o of out) if (o.r?.ticket) pushHistory(o.r.result === 'win' ? 'win' : o.r.result === 'blank' ? 'blank' : 'repeat', o.r.ticket);
+  if (state.settings.consolationEnabled && blanks.length) { state.blanks += blanks.length; sessionStorage.setItem('tombola.blanks', state.blanks); renderConsol(); }
+  sound.play(wins.length ? (wins.some((o) => o.r.ticket.requires_check) ? 'main' : 'win') : 'blank');
+  if (wins.length) confetti({ count: 80 });
+  loadPickups();
+  const name = (o) => `${esc(color(o.colorId)?.name || '')} ${o.number}`;
+  openSheet(`<h2>Stapel geprüft: ${out.length} Lose</h2>
+    <div class="batch-sum"><span class="batch-sum__win"><b>${wins.length}</b> Gewinne</span><span><b>${blanks.length}</b> Nieten</span>${rest.length ? `<span class="batch-sum__warn"><b>${rest.length}</b> Hinweise</span>` : ''}</div>
+    ${wins.length ? `<h3>Gewinne holen</h3><ul class="batch-list">${wins.map((o) => { const t = o.r.ticket; return `<li><span class="dot" style="background:${esc(t.color_hex)}"></span><b>${name(o)}</b><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${t.requires_check ? ' <span class="chip chip--main">Hauptpreis: Freigabe nötig</span>' : ''}</span><small>${esc(t.prize_location || 'kein Lagerplatz')}</small></li>`; }).join('')}</ul>` : ''}
+    ${rest.length ? `<h3>Hinweise</h3><ul class="batch-list">${rest.map((o) => `<li><b>${name(o)}</b><span>${o.error ? esc(o.error) : o.r.result === 'repeat' ? 'schon eingelöst' : o.r.result === 'not_found' ? 'gibt es nicht' : esc(o.r.result)}</span></li>`).join('')}</ul>` : ''}
+    ${blanks.length ? `<p class="muted">Nieten: ${blanks.map(name).join(', ')}</p>` : ''}
+    <p class="muted">Gewinne stehen jetzt unter „Abholung offen“ und werden dort wie gewohnt abgehakt.</p>
+    <button class="btn btn--primary btn--xl" data-close style="width:100%">Fertig</button>`,
+    (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+}
+$('#batchBtn').addEventListener('click', toggleBatch);
+$('#batchBar').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.batch === 'run') runBatch();
+  else if (b.dataset.batch === 'cancel') toggleBatch();
+  else if (b.dataset.batchDel !== undefined) { state.batch.splice(Number(b.dataset.batchDel), 1); renderBatch(); }
+});
 
 // --- Ergebnis ------------------------------------------------------------------------
 function showResult(r) {

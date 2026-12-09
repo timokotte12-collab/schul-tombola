@@ -69,4 +69,4 @@ function request() {
   cache.at = 0;
 }
 
-module.exports = { info, request };
+module.exports = { info, request, currentVersion };

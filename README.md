@@ -78,6 +78,19 @@ Die Demo enthält 4 Farben × 100 Lose, 13 Preise mit Sponsoren, Preis-Tags und 
 - **Soundboard:** Übersicht → 4 Knöpfe, Ton kommt am Beamer-PC. Dort einmal „Audio aktivieren" klicken; Lautstärke/Stumm erscheinen unten links bei Mausbewegung. Die Töne werden im Browser erzeugt, es gibt keine Sound-Dateien.
 - **QR-Schild:** Übersicht → „QR-Code-Schild drucken" (A4). Der QR-Code zeigt auf `/live` unter der Adresse, mit der du den Admin gerade geöffnet hast. Öffne den Admin deshalb über die Adresse, die auch Besucher-Handys erreichen.
 
+## Stapel, Kasse, Musik, Status, Benachrichtigungen
+
+- **Stapel (Ausgabe):** oben „Stapel“ antippen, Lose wie gewohnt eingeben (Enter legt sie in den Stapel), dann „Alle prüfen“. Danach kommt eine Liste mit allen Gewinnen und Lagerplätzen.
+- **Wechselgeld-Kasse (Verkauf):** Kassen-Symbol oben. Startbestand eintragen, am Ende den gezählten Betrag eintragen, dann zeigt die App die Differenz. Übersicht aller Kassen im Admin unter „Verkauf“.
+- **Musik (Beamer):** Admin › Übersicht › Musik. Dateien hochladen (mp3, m4a, ogg, wav), dann vom Handy aus abspielen, pausieren und die Lautstärke regeln. Am Beamer einmal „Audio aktivieren“ klicken. Die Dateien liegen in `data/music`.
+- **Server-Status:** `/status` (Admin): Laufzeit, Last, Speicher, Plattenplatz, Geräte, letzte Fehler. Aktualisiert sich alle 10 s.
+- **Benachrichtigungen aufs Handy:** auf `/status` einrichten. Am einfachsten mit der App **ntfy**: ein Thema mit schwer zu ratendem Namen abonnieren und `https://ntfy.sh/<thema>` eintragen. Alternativ Telegram-Bot-Token und Chat-ID. Gemeldet werden Hauptpreis, Gerät offline (> 90 s), Akku < 15 % und Server-Fehler.
+- **Testlauf-Simulator:** spielt ein Fest im Zeitraffer nach. **Schreibt echte Daten**, also vorher ein DB-Backup ziehen und es danach wieder einspielen:
+  ```powershell
+  node scripts/simulate.mjs --url http://localhost:3001 --pin 1357 --visitors 200 --minutes 10
+  ```
+  Für den echten Server kommt `--force` dazu, aber nur vor dem Fest.
+
 ## Team-Konten (Kürzel + PIN)
 
 - Admin → Einstellungen → **Team & Zugänge**: Namen eintragen (Komma oder eine pro Zeile), Kürzel (erste 3 Buchstaben) und 4-stellige PIN werden erzeugt. Mit `Name;Kürzel;PIN` pro Zeile lassen sich feste Werte übernehmen.

@@ -97,7 +97,7 @@ const loadSales = async () => renderSales(await api('/api/admin/sales'));
 let salesDevice = '';
 async function renderSalesTab() {
   const q = new URLSearchParams({ limit: 300, ...(salesDevice ? { device: salesDevice } : {}) });
-  const o = await api(`/api/admin/sales/overview?${q}`);
+  const [o, cash] = await Promise.all([api(`/api/admin/sales/overview?${q}`), api('/api/admin/cash').catch(() => [])]);
   const t = o.totals;
   const maxH = Math.max(1, ...o.hours.map((h) => h.amount_cents));
   const devName = (id) => o.devices.find((d) => d.id === id)?.name || 'unbenannt';
@@ -129,6 +129,12 @@ async function renderSalesTab() {
         <p class="muted" style="margin-top:12px">Bar gegeben ${eur(t.given_cents)} · Rückgeld ${eur(t.change_cents)}</p>
       </section>
       <section class="card" style="grid-column:1/-1">
+        <h2>Wechselgeld-Kassen</h2><p class="muted">Startbestand + Verkäufe = Soll. Gezählt wird am Handy unter dem Kassen-Symbol.</p>
+        <div class="table-wrap"><table><thead><tr><th>Gerät</th><th class="num">Start</th><th class="num">Verkäufe</th><th class="num">Soll</th><th class="num">Gezählt</th><th class="num">Differenz</th></tr></thead><tbody>
+        ${cash.map((c) => `<tr><td><b>${esc(c.device_name || 'unbenannt')}</b>${c.counted_at ? `<br><small class="muted">gezählt ${fmtTime(c.counted_at)}</small>` : ''}</td><td class="num">${eur(c.float_cents)}</td><td class="num">${eur(c.mine.amount_cents)}</td><td class="num"><b>${eur(c.expected_cents)}</b></td><td class="num">${c.counted_cents === null ? '–' : eur(c.counted_cents)}</td><td class="num" style="color:${c.diff_cents === null ? 'inherit' : c.diff_cents === 0 ? 'var(--ok)' : 'var(--danger)'};font-weight:800">${c.diff_cents === null ? '–' : (c.diff_cents > 0 ? '+' : '') + eur(c.diff_cents)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Noch keine Kasse eingerichtet.</td></tr>'}
+        </tbody></table></div>
+      </section>
+      <section class="card" style="grid-column:1/-1">
         <h2>Umsatz pro Stunde</h2>
         ${o.hours.length ? `<div class="hours sales-hours">${o.hours.map((h) => `<div title="${h.sales} Verkäufe · ${h.tickets} Lose · ${eur(h.amount_cents)}"><em class="mono">${Math.round(h.amount_cents / 100)} €</em><i style="height:${Math.max(2, h.amount_cents / maxH * 100)}%"></i><small>${String(h.hour).padStart(2, '0')}</small></div>`).join('')}</div>` : '<p class="muted">Noch keine Daten.</p>'}
       </section>
@@ -156,6 +162,7 @@ async function renderSalesTab() {
 
 async function renderDashboard() {
   const s = cache.stats = await api('/api/stats');
+  if (!music) loadMusic();
   const t = s.tickets;
   const remaining = s.categories.reduce((n, c) => n + c.remaining, 0);
   const maxHour = Math.max(1, ...s.hourly.map((h) => h.n));
@@ -178,6 +185,7 @@ async function renderDashboard() {
       </div>
     </header>
     <section class="devices" id="devices" aria-label="Geräte-Monitor"></section>
+    <section class="card music" id="musicCard">${musicHtml()}</section>
     <section class="card soundboard">
       <div class="soundboard__head"><h2>Soundboard (Beamer)</h2><p class="muted">Spielt den Ton direkt am Beamer-PC. Dort einmal „Audio aktivieren" klicken.</p></div>
       <div class="soundboard__btns">
@@ -263,6 +271,45 @@ $('#tab-dashboard').addEventListener('click', async (e) => {
   }
   const f = e.target.closest('[data-forget]');
   if (f) { await run(() => api(`/api/admin/devices/${encodeURIComponent(f.dataset.forget)}`, { method: 'DELETE' })); loadDevices(); }
+});
+
+// --- Musik für den Beamer ------------------------------------------------------------------
+let music = null;
+function musicHtml() {
+  const m = music;
+  const list = m?.tracks || [];
+  return `<div class="music__head"><h2>Musik (Beamer)</h2><p class="muted">Läuft am Beamer-PC, gesteuert von hier, auch am Handy. Dort einmal „Audio aktivieren" klicken.</p></div>
+    <div class="music__now"><span class="muted">${m?.playing ? 'Läuft' : 'Pausiert'}</span><b>${esc(m?.current?.title || 'Keine Musik hochgeladen')}</b></div>
+    <div class="music__ctl">
+      <button class="btn" data-music="prev" aria-label="Vorheriger Titel" ${list.length ? '' : 'disabled'}>⏮</button>
+      <button class="btn btn--primary" data-music="toggle" ${list.length ? '' : 'disabled'}>${m?.playing ? '⏸ Pause' : '▶ Abspielen'}</button>
+      <button class="btn" data-music="next" aria-label="Nächster Titel" ${list.length ? '' : 'disabled'}>⏭</button>
+      <label class="music__vol"><span>Lautstärke</span><input type="range" min="0" max="100" step="5" value="${m?.volume ?? 60}" id="musicVol"></label>
+    </div>
+    ${list.length ? `<ol class="music__list">${list.map((t, i) => `<li class="${i === m.index ? 'is-on' : ''}"><button class="music__t" data-music-play="${i}">${esc(t.title)}</button><button class="btn btn--ghost btn--sm" data-music-del="${esc(t.file)}" aria-label="${esc(t.title)} löschen">✕</button></li>`).join('')}</ol>` : ''}
+    <label class="btn btn--sm" for="musicFiles">Musik hochladen</label><input type="file" id="musicFiles" accept="audio/*" multiple hidden>`;
+}
+const renderMusic = () => { const c = $('#musicCard'); if (c) c.innerHTML = musicHtml(); };
+async function loadMusic() { try { music = await api('/api/music'); renderMusic(); } catch { /* egal */ } }
+const musicCmd = async (body) => { const r = await run(() => api('/api/admin/music/cmd', { method: 'POST', body })); if (r) { music = r; renderMusic(); } };
+$('#tab-dashboard').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-music],[data-music-play],[data-music-del]');
+  if (!b) return;
+  if (b.dataset.music) return musicCmd({ action: b.dataset.music });
+  if (b.dataset.musicPlay) return musicCmd({ action: 'play', index: Number(b.dataset.musicPlay) });
+  if (b.dataset.musicDel && await confirmDlg('Titel löschen?', `„${b.dataset.musicDel}“ wird vom Server gelöscht.`, { okLabel: 'Löschen' })) {
+    const r = await run(() => api(`/api/admin/music/${encodeURIComponent(b.dataset.musicDel)}`, { method: 'DELETE' }), 'Gelöscht');
+    if (r) { music = r; renderMusic(); }
+  }
+});
+$('#tab-dashboard').addEventListener('change', async (e) => {
+  if (e.target.id === 'musicVol') return musicCmd({ action: 'volume', volume: Number(e.target.value) });
+  if (e.target.id !== 'musicFiles' || !e.target.files.length) return;
+  const form = new FormData();
+  for (const f of e.target.files) form.append('files', f);
+  toast('Lädt hoch …');
+  const r = await run(() => api('/api/admin/music', { method: 'POST', form }), `${e.target.files.length} Titel hochgeladen`);
+  if (r) { music = r; renderMusic(); }
 });
 
 $('#tab-dashboard').addEventListener('change', async (e) => {

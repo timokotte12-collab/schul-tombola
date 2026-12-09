@@ -186,14 +186,41 @@ const sheet = $('#sheet');
 const openSheet = (html, onClick) => { sheet.innerHTML = `<div class="sheet__card">${html}</div>`; sheet.hidden = false; sheet.onclick = (e) => { if (e.target === sheet || e.target.closest('[data-close]')) closeSheet(); else onClick?.(e); }; };
 const closeSheet = () => { sheet.hidden = true; sheet.innerHTML = ''; };
 
-$('#sumBtn').addEventListener('click', async () => {
-  try { state.mine = (await api(`/api/sales/config?device=${encodeURIComponent(device.id)}`)).mine; } catch { /* letzter Stand */ }
-  const m = state.mine;
-  openSheet(`<p class="kicker">Kassensturz · ${esc(name())}</p>
-    <div class="sum-big mono">${eur(m.amount_cents)}</div>
-    <p class="muted">${m.sales} Verkäufe · ${m.tickets} Lose an diesem Gerät (ohne Stornos). So viel Bargeld sollte in deiner Kasse sein – plus Wechselgeld-Startbestand.</p>
-    <button class="pos-go" data-close>Schließen</button>`);
-});
+// Wechselgeld-Kasse: Startbestand + Verkäufe = Soll; Ist zählen -> Differenz
+const toCents = (v) => { const n = Number(String(v).replace(/[^\d,.-]/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : null; };
+async function openCash() {
+  let c;
+  try { c = await api(`/api/cash?device=${encodeURIComponent(device.id)}`); } catch (e) { return toast(e.message, 'error'); }
+  const diff = c.diff_cents;
+  openSheet(`<p class="kicker">Kasse · ${esc(name())}</p>
+    <div class="cash-grid">
+      <label class="cash-row"><span>Wechselgeld-Start</span><input class="input mono" id="cashFloat" inputmode="decimal" value="${(c.float_cents / 100).toFixed(2).replace('.', ',')}"><em>€</em></label>
+      <div class="cash-row"><span>+ Verkäufe (${c.mine.sales})</span><b class="mono">${eur(c.mine.amount_cents)}</b></div>
+      <div class="cash-row cash-row--sum"><span>= Soll in der Kasse</span><b class="mono" id="cashSoll">${eur(c.expected_cents)}</b></div>
+      <label class="cash-row"><span>Gezählt (Ist)</span><input class="input mono" id="cashCount" inputmode="decimal" placeholder="zählen …" value="${c.counted_cents === null ? '' : (c.counted_cents / 100).toFixed(2).replace('.', ',')}"><em>€</em></label>
+      <div class="cash-row cash-diff ${diff === null ? '' : diff === 0 ? 'is-ok' : 'is-off'}" id="cashDiff"><span>Differenz</span><b class="mono">${diff === null ? '–' : (diff > 0 ? '+' : '') + eur(diff)}</b></div>
+    </div>
+    <p class="muted">${c.mine.tickets} Lose an diesem Gerät, ohne Stornos.${c.counted_at ? ` Zuletzt gezählt ${new Date(c.counted_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.` : ''}</p>
+    <button class="pos-go" data-cash-save>Speichern</button>
+    <button class="btn btn--ghost" data-close style="width:100%;margin-top:6px">Schließen</button>`, async (e) => {
+    if (!e.target.closest('[data-cash-save]')) return;
+    const fl = toCents($('#cashFloat').value); const raw = $('#cashCount').value.trim(); const ct = raw ? toCents(raw) : null;
+    if (fl === null || (raw && ct === null)) return toast('Betrag bitte als Zahl, z. B. 50,00', 'error');
+    try {
+      await api('/api/cash', { method: 'PUT', body: { deviceId: device.id, deviceName: name(), float_cents: fl, counted_cents: ct } });
+      sound.play('tap'); toast('Kasse gespeichert'); openCash();
+    } catch (ex) { toast(ex.message, 'error'); }
+  });
+  // Soll/Differenz live mitrechnen
+  const live = () => {
+    const fl = toCents($('#cashFloat').value) ?? 0; const soll = fl + c.mine.amount_cents; $('#cashSoll').textContent = eur(soll);
+    const raw = $('#cashCount').value.trim(); const ct = raw ? toCents(raw) : null; const d = ct === null ? null : ct - soll;
+    const el = $('#cashDiff'); el.className = `cash-row cash-diff ${d === null ? '' : d === 0 ? 'is-ok' : 'is-off'}`;
+    el.querySelector('b').textContent = d === null ? '–' : (d > 0 ? '+' : '') + eur(d);
+  };
+  $('#cashFloat').addEventListener('input', live); $('#cashCount').addEventListener('input', live);
+}
+$('#sumBtn').addEventListener('click', openCash);
 
 function pickDevice() {
   openSheet(`<div class="mode-pick"><button data-mode="ausgabe">🎁 Preis-Ausgabe</button><button class="is-on" disabled>💶 Los-Verkauf</button></div>

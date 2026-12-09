@@ -30,6 +30,7 @@
     <div class="bar__stats" id="barStats" aria-live="polite"></div>
     <div class="bar__tools">
       <button class="btn btn--sm station-btn" id="stationBtn" title="Kasse wählen">Kasse ?</button>
+      <button class="btn btn--sm batch-btn" id="batchBtn" title="Mehrere Lose auf einmal prüfen" aria-pressed="false">Stapel</button>
       <button class="btn btn--sm wheel-btn" id="wheelBtn" title="Nieten-Glücksrad">🎡<span class="lbl"> Nieten-Glücksrad</span></button>
       <div class="consol" id="consol" hidden>
         <span class="consol__label">Nieten</span>
@@ -53,6 +54,7 @@
     <section class="colors" id="colors" role="radiogroup" aria-label="Losfarbe wählen"></section>
 
     <section class="entry" aria-label="Losnummer eingeben">
+      <div class="batch-bar" id="batchBar" hidden></div>
       <div class="ticket stub" id="ticket">
         <div class="ticket__band" aria-hidden="true"></div>
         <div class="ticket__body">

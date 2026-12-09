@@ -248,6 +248,30 @@ function playBoard({ name }) {
   const el = $('#sfxFlash');
   if (el) { el.textContent = { drumroll: '🥁', fanfare: '🎺👏', gong: '🔔', trombone: '🎺😢' }[name] || ''; el.classList.remove('is-on'); void el.offsetWidth; el.classList.add('is-on'); }
 }
+// --- Musik (vom Admin gesteuert) ---------------------------------------------------------
+const audio = new Audio(); audio.preload = 'auto';
+let musicState = null;
+function applyMusic(s) {
+  if (!s) return;
+  musicState = s;
+  const cur = s.current;
+  if (!cur) { audio.pause(); return; }
+  if (audio.src !== new URL(cur.url, location.href).href) audio.src = cur.url;
+  audio.volume = muted ? 0 : (s.volume / 100) * (Number(vol.value) / 100);
+  if (s.playing && sound.enabled) audio.play().catch(() => { /* Autoplay-Sperre: erst „Audio aktivieren“ */ });
+  else audio.pause();
+}
+audio.addEventListener('ended', () => {   // Playlist läuft am Beamer selbst weiter
+  if (!musicState?.tracks.length) return;
+  musicState.index = (musicState.index + 1) % musicState.tracks.length;
+  musicState.current = musicState.tracks[musicState.index];
+  applyMusic(musicState);
+});
+$('#start')?.addEventListener('click', () => setTimeout(() => applyMusic(musicState), 50));
+muteBtn.addEventListener('click', () => applyMusic(musicState));
+vol.addEventListener('input', () => applyMusic(musicState));
+fetch('/api/music').then((r) => r.json()).then(applyMusic).catch(() => {});
+
 spotTimer = setInterval(() => { if (!showing) renderSpot(false); }, SPOT_MS);
 sound.unlockOnTouch();
 fetch('/api/display').then((r) => r.json()).then(renderState);
@@ -255,6 +279,7 @@ live('public', {
   display_state: (s) => { if (!showing) renderState(s); else lastState = s; },
   main_win: enqueue,
   sound: playBoard,
+  music: applyMusic,
   rush: renderRush,
   beamer: applyBeamer,
   promo_now: () => showNag((beamer.dur || 12) * 1000),

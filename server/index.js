@@ -14,6 +14,8 @@ const X = require('./export');
 const updater = require('./update');
 const E = require('./extras');
 const team = require('./team');
+const music = require('./music');
+const monitor = require('./monitor');
 const { requestContext } = require('./db');
 const QRCode = require('qrcode');
 
@@ -51,6 +53,7 @@ const pub = path.join(config.root, 'public');
 const views = path.join(config.root, 'views');
 // maxAge 0 + ETag: Browser fragt kurz nach (304), Updates sind sofort sichtbar
 app.use(express.static(pub, { index: false, maxAge: 0 }));
+app.use('/music', express.static(music.dir, { maxAge: '1d' }));
 app.use('/uploads', express.static(config.uploadDir, {
   maxAge: '7d',
   setHeaders: (res) => res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'"),
@@ -78,6 +81,7 @@ app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
 app.get('/stand', auth.requirePage('stand'), page('stand.html'));
 app.get('/losraum', auth.requirePage('stand'), page('losraum.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
+app.get('/status', auth.requirePage('admin'), page('status.html'));
 app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
 // Team-Zugänge drucken: ?kind=list (Übersicht) | slips (Ausschneide-Zettel)
 app.get('/admin/wins/print', auth.requirePage('admin'), (req, res) => res.set('Cache-Control', 'no-store').type('html').send(X.winListHtml()));
@@ -124,6 +128,7 @@ app.get('/api/me', (req, res) => res.json({ role: req.role || null, user: req.us
 app.get('/api/demo', (req, res) => res.json(config.demo
   ? { demo: true, standPin: config.initialStandPin, adminPin: config.initialAdminPin } : { demo: false }));
 app.get('/api/display', wrap(() => T.displayState()));
+app.get('/api/music', wrap(() => music.snapshot()));
 
 app.get('/api/events', (req, res) => {
   const channel = req.query.channel === 'staff' ? 'staff' : 'public';
@@ -146,6 +151,8 @@ stand.get('/settings', wrap(standSettings));
 stand.get('/colors', wrap(() => T.listColors()));
 stand.get('/stats', wrap(() => T.stats()));
 stand.get('/pickups', wrap(() => T.pendingPickups()));
+stand.get('/cash', wrap((req) => E.cashState(req.query.device)));
+stand.put('/cash', wrap((req) => E.saveCash(req.body)));
 stand.get('/overview', wrap(() => { const s = E.salesSummary(); return { sales: { sales: s.sales, tickets: s.tickets, amount_cents: s.amount_cents }, spins: E.wheelStats().spins }; }));
 // Kasse 1–5 (am iPad gewählt, kommt als Header mit)
 const station = (req) => { const n = Number(req.get('X-Station')); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
@@ -301,6 +308,21 @@ admin.get('/export/:kind', (req, res, next) => {
     res.attachment(`tombola-${req.params.kind}-${stamp}.csv`).type('text/csv; charset=utf-8').send(fn());
   } catch (e) { next(e); }
 });
+admin.get('/cash', wrap(() => E.listCash()));
+// Status + Benachrichtigungen
+admin.get('/status', wrap(() => monitor.status()));
+admin.get('/notify', wrap(() => monitor.publicConfig()));
+admin.put('/notify', wrap((req) => { try { return monitor.saveConfig(req.body); } catch (e) { throw new T.AppError(e.message, e.status || 400); } }));
+admin.post('/notify/test', async (req, res, next) => { try { res.json(await monitor.notify('test', 'Test von der Tombola-App. Wenn du das liest, klappt es.', { force: true })); } catch (e) { next(e); } });
+// Musik für den Beamer
+const musicUpload = multer({
+  storage: multer.diskStorage({ destination: music.dir, filename: (req, f, cb) => cb(null, music.safeName(Buffer.from(f.originalname, 'latin1').toString('utf8'))) }),
+  limits: { fileSize: 60 * 1024 * 1024, files: 20 },
+  fileFilter: (req, f, cb) => cb(music.EXT.test(f.originalname) ? null : new T.AppError('Nur Audiodateien (mp3, m4a, ogg, wav …)', 400), true),
+}).array('files', 20);
+admin.post('/music', musicUpload, wrap(() => music.broadcast()));
+admin.post('/music/cmd', wrap((req) => music.command(req.body || {})));
+admin.delete('/music/:file', wrap((req) => music.remove(req.params.file)));
 admin.get('/backup', async (req, res, next) => {
   const tmp = path.join(config.dataDir, `backup-${Date.now()}.db`);
   try {
@@ -349,10 +371,11 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Nicht gefunden' }))
 app.use((err, req, res, _next) => {
   if (err instanceof T.AppError) return res.status(err.status).json({ error: err.message });
   if (err instanceof multer.MulterError) {
-    return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Bild ist zu groß (max. 8 MB)' : 'Upload fehlgeschlagen' });
+    return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Datei ist zu groß' : 'Upload fehlgeschlagen' });
   }
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültige Anfrage' });
   console.error(err);
+  monitor.recordError(err, req);
   res.status(500).json({ error: 'Interner Fehler' });
 });
 

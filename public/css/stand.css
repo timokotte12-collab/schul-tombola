@@ -453,3 +453,22 @@ html:has(.stand) { overscroll-behavior: none; }
 @media (orientation: portrait) and (min-width: 600px), (max-width: 720px) {
   .color-btn[aria-checked="true"] { transform: none; box-shadow: none; }
 }
+
+/* --- Stapel-Modus ------------------------------------------------------------------- */
+.bar .batch-btn[aria-pressed="true"] { --bg: var(--gold); --fg: var(--ink); --bd: var(--gold-deep); background: var(--gold); color: var(--ink); border-color: var(--gold-deep); }
+.batch-bar { display: grid; gap: 8px; padding: 10px 12px; border: 2px solid var(--gold-deep); border-radius: var(--r-lg); background: var(--gold-2); }
+.batch-bar__head { display: flex; align-items: center; gap: 8px; }
+.batch-bar__head b { flex: 1; font-size: 1.05rem; }
+.batch-bar__list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow: auto; }
+.batch-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1.5px solid var(--line-2); border-radius: var(--r-sm); background: var(--paper-3); font: 700 .9rem var(--f-mono); cursor: pointer; }
+.batch-chip i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3); }
+.batch-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.batch-sum span { padding: 8px 12px; border-radius: var(--r); background: var(--paper); font-weight: 700; }
+.batch-sum b { font-family: var(--f-mono); font-size: 1.6rem; margin-right: 4px; }
+.batch-sum__win { background: var(--gold) !important; }
+.batch-sum__warn { background: #FFF4E5 !important; }
+.batch-list { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; gap: 6px; max-height: 40vh; overflow: auto; }
+.batch-list li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); }
+.batch-list li > b { font-family: var(--f-mono); }
+.batch-list small { color: var(--ink-2); font-weight: 700; }
+.sheet__card h3 { margin: 10px 0 4px; font-size: 1.05rem; }

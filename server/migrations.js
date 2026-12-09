@@ -141,6 +141,21 @@ const MIGRATIONS = [
       if (!has('sales_logs', 'actor')) db.exec('ALTER TABLE sales_logs ADD COLUMN actor TEXT');
     },
   },
+  {
+    version: 5,
+    name: 'Wechselgeld-Kasse pro Verkaufsgerät',
+    up(db) {
+      db.exec(`CREATE TABLE IF NOT EXISTS cash_drawers (
+        device_id     TEXT PRIMARY KEY,
+        device_name   TEXT,
+        float_cents   INTEGER NOT NULL DEFAULT 0,   -- Wechselgeld-Startbestand
+        counted_cents INTEGER,                      -- zuletzt gezählter Ist-Bestand
+        counted_at    TEXT,
+        counted_by    TEXT,
+        updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      )`);
+    },
+  },
 ];
 
 function migrate(db, dataDir) {

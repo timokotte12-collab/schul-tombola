@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1F3B31">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <title>Status · Tombola</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/status.css">
+</head>
+<body class="st">
+  <header class="st-head">
+    <a class="btn btn--sm st-back" href="/admin">← Admin</a>
+    <h1>Status</h1>
+    <span class="live" id="live">wird geladen</span>
+  </header>
+  <main class="st-main">
+    <section class="st-tiles" id="tiles" aria-live="polite"></section>
+    <section class="st-box"><h2>Geräte</h2><ul class="st-list" id="devices"></ul></section>
+    <section class="st-box"><h2>Letzte Fehler</h2><ul class="st-list" id="errors"></ul></section>
+
+    <section class="st-box st-notify">
+      <h2>Benachrichtigungen aufs Handy</h2>
+      <p class="muted">Am einfachsten mit der kostenlosen App <b>ntfy</b>: dort ein Thema mit einem schwer zu ratenden Namen abonnieren und dieselbe Adresse hier eintragen. Alternativ ein Telegram-Bot.</p>
+      <form id="notifyForm" class="st-form">
+        <label class="field"><span>ntfy-Adresse</span><input class="input" name="ntfyUrl" placeholder="https://ntfy.sh/tombola-x7k29q" autocomplete="off"></label>
+        <label class="field"><span>Telegram-Bot-Token</span><input class="input" name="telegramToken" placeholder="leer lassen = unverändert" autocomplete="off"><small id="tokenHint"></small></label>
+        <label class="field"><span>Telegram-Chat-ID</span><input class="input" name="telegramChat" inputmode="numeric" autocomplete="off"></label>
+        <fieldset class="st-kinds" id="kinds"><legend>Melden bei</legend></fieldset>
+        <div class="st-actions">
+          <button class="btn btn--primary">Speichern</button>
+          <button class="btn" type="button" id="testBtn">Test senden</button>
+        </div>
+      </form>
+      <h3>Zuletzt gesendet</h3>
+      <ul class="st-list" id="sent"></ul>
+    </section>
+  </main>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/status.js"></script>
+</body>
+</html>

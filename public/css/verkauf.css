@@ -158,3 +158,14 @@ body.is-quick .pos-packs { grid-template-columns: repeat(3, minmax(0, 1fr)); gri
 .q-input { border: var(--bw) solid var(--line-2); border-radius: var(--r); font-family: var(--f-mono); font-weight: 800; }
 @media (max-width: 400px) { .pos-chip { padding: 0 8px; font-size: .84rem !important; } .pos-top__row { gap: 5px; } .pos-icon, .pos-top .vm__btn { width: 36px; } }
 @media (prefers-reduced-motion: reduce) { .sheet__card { animation: none; } }
+
+/* --- Wechselgeld-Kasse ------------------------------------------------------------- */
+.cash-grid { display: grid; gap: 6px; margin: 10px 0 12px; }
+.cash-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r); background: var(--paper); font-weight: 700; }
+.cash-row > b { grid-column: 2 / 4; text-align: right; font-size: 1.25rem; }
+.cash-row .input { min-height: 44px; text-align: right; font-weight: 800; }
+.cash-row em { font-style: normal; }
+.cash-row--sum { background: var(--board); color: var(--chalk); }
+.cash-row--sum b { color: var(--gold); }
+.cash-diff.is-ok { background: #E6F4EB; color: var(--ok); }
+.cash-diff.is-off { background: #FDECEA; color: var(--danger); }
