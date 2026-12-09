@@ -18,6 +18,14 @@ function render(s) {
     <li><i style="background:${esc(w.ticket.hex)}"></i><b class="mono">${esc(w.ticket.color)} ${w.ticket.number}</b><span>${esc(w.prize.title)}</span></li>`).join('')
     || '<li class="empty">Noch kein Hauptgewinn – vielleicht deiner?</li>';
   rush(s.rush);
+  const w = s.wheel;
+  $('#lucky').hidden = !w?.segments?.length;
+  if (w?.segments?.length) {
+    $('#luckyN').textContent = w.blanksPerSpin;
+    const n = w.segments.length; const a = 360 / n;
+    const pt = (d) => `${100 + 100 * Math.sin((d * Math.PI) / 180)} ${100 - 100 * Math.cos((d * Math.PI) / 180)}`;
+    $('#luckyWheel').innerHTML = `<svg viewBox="0 0 200 200">${w.segments.map((sg, i) => `<path d="M100 100 L${pt(i * a)} A100 100 0 ${a > 180 ? 1 : 0} 1 ${pt((i + 1) * a)} Z" fill="${esc(sg.color)}" stroke="#0E1440" stroke-width="2"/>`).join('')}<circle cx="100" cy="100" r="18" fill="#0E1440"/><circle cx="100" cy="100" r="9" fill="#FFD23F"/></svg>`;
+  }
 }
 function rush(r) {
   const el = $('#rush');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#120F0B">
+  <meta name="theme-color" content="#17205B">
   <meta name="description" content="Live: Welche Hauptpreise sind noch im Lostopf?">
   <title>Live-Check · Tombola</title>
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
@@ -19,6 +19,11 @@
   <div class="lv-rush" id="rush" hidden></div>
   <main>
     <section class="lv-counts" id="counts" aria-live="polite"></section>
+    <section class="lv-lucky" id="lucky" hidden>
+      <div class="lv-lucky__wheel" id="luckyWheel" aria-hidden="true"></div>
+      <div><p class="lv-lucky__big"><span class="mono" id="luckyN">10</span> Nieten = 1× Glücksrad</p>
+      <p class="lv-lucky__sub">Wirf deine Nieten nicht weg! Sammeln, am Stand zeigen und drehen.</p></div>
+    </section>
     <h2 class="lv-h">Hauptpreise im Topf</h2>
     <ul class="lv-list" id="prizes"></ul>
     <h2 class="lv-h">Zuletzt gewonnen</h2>
