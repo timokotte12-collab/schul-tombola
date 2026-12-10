@@ -375,3 +375,35 @@
 .win__prize img { box-shadow: none; }
 .win__burst { animation: burst-in .6s var(--ease-out); opacity: .35; }   /* steht still: einmal malen statt 60x pro Sekunde */
 @media (prefers-reduced-motion: reduce) { .nag__rotor { animation: none; } }
+
+/* --- Mini-Player: liegt auf der Kreideablage, rechts über dem Laufband ------------------ */
+.np {
+  /* fixed + über der Glücksrad-Werbung (95), unter Gewinn-Vollbild (100) */
+  position: fixed; right: 1.4vw; bottom: 5.2vw; z-index: 96;
+  display: flex; align-items: center; gap: .9vw; max-width: 34vw;
+  padding: .55vw 1.2vw .55vw .9vw; border-radius: .5vw;
+  background: var(--cream); color: var(--ink-blue); border-left: .45vw solid var(--bulb);
+  pointer-events: none;
+  /* Ausblenden: schnell */
+  opacity: 0; transform: translateY(.6vw);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.np.is-on { opacity: 1; transform: none; transition-duration: 320ms; }  /* Einblenden: etwas ruhiger */
+.np__txt { display: grid; min-width: 0; line-height: 1.1; transition: opacity 160ms ease, filter 160ms ease; }
+.np.is-swap .np__txt { opacity: 0; filter: blur(2px); }
+.np__txt small { font-size: max(11px, .78vw); font-weight: 700; color: #4B5A52; }
+.np__txt b { font-size: max(14px, 1.25vw); font-weight: 800; font-stretch: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Pegel: vier Balken, bewegen sich nur, solange wirklich Ton läuft */
+.np__eq { display: flex; align-items: end; gap: .18vw; height: 1.6vw; flex: none; }
+.np__eq i { width: .32vw; height: 100%; border-radius: .1vw; background: var(--ink-blue); transform-origin: bottom; transform: scaleY(.25); }
+.np.is-playing .np__eq i { animation: np-eq 900ms ease-in-out infinite alternate; }
+.np.is-playing .np__eq i:nth-child(2) { animation-duration: 700ms; animation-delay: -200ms; }
+.np.is-playing .np__eq i:nth-child(3) { animation-duration: 1100ms; animation-delay: -450ms; }
+.np.is-playing .np__eq i:nth-child(4) { animation-duration: 800ms; animation-delay: -100ms; }
+@keyframes np-eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+.hide-ticker .np { bottom: 1.2vw; }
+@media (prefers-reduced-motion: reduce) {
+  .np, .np.is-on { transform: none; }
+  .np.is-playing .np__eq i { animation: none; transform: scaleY(.7); }
+}

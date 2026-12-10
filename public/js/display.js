@@ -260,7 +260,28 @@ function applyMusic(s) {
   audio.volume = muted ? 0 : (s.volume / 100) * (Number(vol.value) / 100);
   if (s.playing && sound.enabled) audio.play().catch(() => { /* Autoplay-Sperre: erst „Audio aktivieren“ */ });
   else audio.pause();
+  renderNowPlaying();
 }
+// Mini-Player unten rechts: zeigt nur an, was am Beamer wirklich zu hören ist
+const np = $('#np'); const npTitle = $('#npTitle'); const npLabel = $('#npLabel');
+let npSwap = 0;
+function renderNowPlaying() {
+  const title = musicState?.current?.title || '';
+  const wantsPlay = Boolean(musicState?.playing && title);
+  const audible = wantsPlay && !audio.paused && !muted;
+  const blocked = wantsPlay && audio.paused && !sound.enabled;      // Autoplay-Sperre
+  np.classList.toggle('is-on', audible || blocked);
+  np.classList.toggle('is-playing', audible);
+  npLabel.textContent = blocked ? 'Musik bereit · Audio aktivieren' : 'Läuft gerade';
+  if (npTitle.textContent === title) return;
+  if (!np.classList.contains('is-on') || !npTitle.textContent) { npTitle.textContent = title; return; }
+  // Titelwechsel: kurz weich ausblenden, Text tauschen, wieder einblenden
+  clearTimeout(npSwap);
+  np.classList.add('is-swap');
+  npSwap = setTimeout(() => { npTitle.textContent = title; np.classList.remove('is-swap'); }, 160);
+}
+for (const ev of ['playing', 'pause', 'emptied']) audio.addEventListener(ev, renderNowPlaying);
+
 audio.addEventListener('ended', () => {   // Playlist läuft am Beamer selbst weiter
   if (!musicState?.tracks.length) return;
   musicState.index = (musicState.index + 1) % musicState.tracks.length;
