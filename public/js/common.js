@@ -17,7 +17,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     throw new Error('Nicht angemeldet');
   }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
-  if (!res.ok) throw new Error(data?.error || `Fehler ${res.status}`);
+  if (!res.ok) throw new Error(data?.error || (res.status === 413 ? 'Datei ist zu groß für den Server (Upload-Limit)' : `Fehler ${res.status}`));
   return data;
 }
 

@@ -305,11 +305,18 @@ $('#tab-dashboard').addEventListener('click', async (e) => {
 $('#tab-dashboard').addEventListener('change', async (e) => {
   if (e.target.id === 'musicVol') return musicCmd({ action: 'volume', volume: Number(e.target.value) });
   if (e.target.id !== 'musicFiles' || !e.target.files.length) return;
-  const form = new FormData();
-  for (const f of e.target.files) form.append('files', f);
-  toast('Lädt hoch …');
-  const r = await run(() => api('/api/admin/music', { method: 'POST', form }), `${e.target.files.length} Titel hochgeladen`);
-  if (r) { music = r; renderMusic(); }
+  // Jede Datei einzeln, damit keine Anfrage über das Upload-Limit (Nginx/Cloudflare) kommt
+  const files = [...e.target.files]; e.target.value = '';
+  const big = files.filter((f) => f.size > 60 * 1048576);
+  if (big.length) toast(`Zu groß (max. 60 MB): ${big.map((f) => f.name).join(', ')}`, 'error', 6000);
+  let ok = 0;
+  for (const [i, f] of files.filter((x) => x.size <= 60 * 1048576).entries()) {
+    toast(`Lädt hoch ${i + 1}/${files.length - big.length}: ${f.name}`);
+    const form = new FormData(); form.append('files', f);
+    const r = await run(() => api('/api/admin/music', { method: 'POST', form }));
+    if (r) { ok += 1; music = r; renderMusic(); }
+  }
+  if (ok) toast(`${ok} Titel hochgeladen`);
 });
 
 $('#tab-dashboard').addEventListener('change', async (e) => {

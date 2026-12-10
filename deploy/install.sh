@@ -90,7 +90,8 @@ systemctl enable --now tombola-update.path >/dev/null 2>&1 || true
 
 systemctl restart tombola
 
-if [ "${WITH_NGINX:-0}" = "1" ]; then
+# Bei Updates die vorhandene Nginx-Konfiguration mit aktualisieren
+if [ "${WITH_NGINX:-0}" = "1" ] || [ -f /etc/nginx/sites-available/tombola ]; then
   echo "==> Nginx"
   apt-get install -y -qq nginx >/dev/null
   install -m 644 "$APP_DIR/deploy/nginx-tombola.conf" /etc/nginx/sites-available/tombola
