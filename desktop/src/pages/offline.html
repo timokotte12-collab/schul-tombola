@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tombola</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="card">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#FFD43B"/><path d="M7 11h18v3a2 2 0 0 0 0 4v3H7v-3a2 2 0 0 0 0-4z" fill="#1F3B31"/></svg>
+  <h1 id="title">Server nicht erreichbar</h1>
+  <p id="lead" class="muted">Der Tombola-Server antwortet gerade nicht. Prüfe die Internetverbindung oder ob der Server läuft.</p>
+  <p id="reason" class="reason" hidden></p>
+  <div class="actions" id="retry-row"><button id="retry" class="btn primary" type="button">Erneut versuchen</button></div>
+  <form id="server-form" novalidate>
+    <label for="server">Server-Adresse</label>
+    <input id="server" name="server" type="url" inputmode="url" autocomplete="url" spellcheck="false" required>
+    <p id="error" class="error" role="alert" hidden></p>
+    <button class="btn" type="submit">Speichern und verbinden</button>
+  </form>
+</main>
+<script src="offline.js"></script>
+</body>
+</html>

@@ -91,6 +91,19 @@ Die Demo enthält 4 Farben × 100 Lose, 13 Preise mit Sponsoren, Preis-Tags und 
   ```
   Für den echten Server kommt `--force` dazu, aber nur vor dem Fest.
 
+## Windows-App
+
+Im Ordner `desktop/` liegt eine Windows-App (Electron). Sie öffnet die Tombola in einem eigenen Fenster, ohne Browser.
+- Strg+1 bis Strg+5 wechseln zwischen Admin, Ausgabe, Verkauf, Losraum und Status. Beim Start öffnet sich der zuletzt benutzte Bereich.
+- Strg+B öffnet den Beamer als eigenes Fenster, im Vollbild auf dem zweiten Bildschirm (Beamer). F11 schaltet Vollbild um.
+- Musik und Töne laufen ohne „Audio aktivieren“.
+- Die Server-Adresse steht unter Tombola › Server-Adresse (Standard: https://tombola.kotte-truenas.de).
+
+Bauen und installieren (ohne Admin-Rechte):
+```powershell
+cd desktop; npm install; npm run package; npm run install-app
+```
+
 ## Team-Konten (Kürzel + PIN)
 
 - Admin → Einstellungen → **Team & Zugänge**: Namen eintragen (Komma oder eine pro Zeile), Kürzel (erste 3 Buchstaben) und 4-stellige PIN werden erzeugt. Mit `Name;Kürzel;PIN` pro Zeile lassen sich feste Werte übernehmen.

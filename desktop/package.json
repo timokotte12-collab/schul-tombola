@@ -1,0 +1,21 @@
+{
+  "name": "tombola-desktop",
+  "productName": "Tombola",
+  "version": "1.0.0",
+  "description": "Windows-App für die Schul-Tombola (Admin, Ausgabe, Verkauf, Losraum, Beamer)",
+  "main": "src/main.js",
+  "private": true,
+  "author": "Kotte dat Webhus",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron build/make-icon.js",
+    "package": "npm run icon && node build/package.mjs",
+    "fix-electron": "powershell -NoProfile -ExecutionPolicy Bypass -File build/fix-electron.ps1",
+    "install-app": "powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1"
+  },
+  "devDependencies": {
+    "@electron/asar": "^3.4.1",
+    "electron": "^39.2.0",
+    "resedit": "^2.0.3"
+  }
+}
