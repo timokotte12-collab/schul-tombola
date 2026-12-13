@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Anleitung Schul-Tombola</title>
+<style>
+@font-face { font-family: 'Bricolage'; src: url(../public/fonts/bricolage-grotesque-latin-standard-normal.woff2) format('woff2-variations'); font-weight: 200 800; font-stretch: 75% 100%; }
+@font-face { font-family: 'Ticket Mono'; src: url(../public/fonts/jetbrains-mono-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 10.4pt/1.45 'Bricolage', sans-serif; color: #18231E; counter-reset: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+p { margin: 0 0 2.6mm; }
+.page { width: 210mm; height: 297mm; padding: 17mm 18mm 20mm; position: relative; overflow: hidden; break-after: page; counter-increment: page; }
+.page:last-child { break-after: auto; }
+.page:not(.cover)::after { content: counter(page); position: absolute; right: 18mm; bottom: 9mm; font: 800 9pt 'Ticket Mono'; }
+.page:not(.cover)::before { content: 'Anleitung Schul-Tombola'; position: absolute; left: 18mm; bottom: 9mm; font-size: 8.5pt; color: #4B5A52; }
+h1 { margin: 0 0 4mm; padding-bottom: 3mm; border-bottom: .7mm solid #1F3B31; font-size: 29pt; line-height: 1; font-weight: 800; font-stretch: 76%; }
+h2 { margin: 6mm 0 2mm; font-size: 14.5pt; line-height: 1.15; font-weight: 800; font-stretch: 84%; }
+.lead { font-size: 12pt; line-height: 1.4; max-width: 150mm; margin-bottom: 4.5mm; }
+img { display: block; width: 100%; border: .3mm solid #A9B3AA; border-radius: 1.5mm; }
+.shot { margin: 0 0 4.5mm; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+.side { display: grid; grid-template-columns: 1fr 56mm; gap: 8mm; align-items: start; }
+ol { list-style: none; margin: 0 0 3mm; padding: 0; counter-reset: s; }
+ol > li { counter-increment: s; position: relative; padding-left: 8.5mm; margin-bottom: 2.1mm; }
+ol > li::before { content: counter(s); position: absolute; left: 0; top: .1mm; width: 5.6mm; height: 5.6mm; border-radius: 1mm; background: #1F3B31; color: #FFD43B; font: 800 8.5pt/5.6mm 'Ticket Mono'; text-align: center; }
+ul { margin: 0 0 3mm; padding-left: 5mm; } ul li { margin-bottom: 1.4mm; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 3mm; }
+th, td { text-align: left; vertical-align: top; padding: 2mm 3mm 2mm 0; border-bottom: .25mm solid #CCD3CB; }
+th { font-size: 9pt; border-bottom: .5mm solid #1F3B31; }
+td:first-child { font-weight: 700; width: 46mm; }
+.k { font-weight: 800; white-space: nowrap; background: #DFE4DD; border-radius: .8mm; padding: 0 1.2mm; }
+.note { background: #FFF0B8; border-radius: 1.5mm; padding: 3mm 4mm; margin: 3.5mm 0; }
+.warn { background: #FBE0DD; border-radius: 1.5mm; padding: 3mm 4mm; margin: 3.5mm 0; }
+.note > :last-child, .warn > :last-child { margin-bottom: 0; }
+.check { list-style: none; padding: 0; } .check li { padding-left: 7.5mm; position: relative; margin-bottom: 2.3mm; }
+.check li::before { content: ''; position: absolute; left: 0; top: .6mm; width: 4mm; height: 4mm; border: .4mm solid #1F3B31; border-radius: .6mm; }
+.cover { background: #1F3B31; color: #F2F1EA; padding: 24mm 18mm; border-bottom: 9mm solid #6E4B2E; }
+.cover h1 { border: 0; font-size: 76pt; line-height: .88; letter-spacing: -.02em; margin: 0 0 6mm; padding: 0; }
+.cover .lead { font-size: 15pt; margin-bottom: 11mm; }
+.cover img { border: 0; margin-bottom: 11mm; }
+.toc { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; }
+.toc a { color: inherit; text-decoration: none; display: flex; justify-content: space-between; border-bottom: .25mm solid #4A6B5E; padding: 2.1mm 0; font-weight: 600; font-size: 11pt; }
+.toc b { font: 800 10pt/1.6 'Ticket Mono'; color: #FFD43B; }
+#admin .two { gap: 5mm 7mm; } #admin img { height: 42mm; object-fit: cover; object-position: top; }
+#verkauf .side { grid-template-columns: 1fr 47mm; }
+#verkauf img { height: 96.4mm; object-fit: cover; object-position: bottom; }
+#verkauf .side:last-child img { height: 84mm; }
+
+body { color: #000; }
+h1, th { border-color: #000; }
+.k { background: none; border: .25mm solid #777; padding: 0 1mm; }
+ol > li::before { background: none; color: #000; border: .3mm solid #000; line-height: 5mm; }
+.note, .warn { background: none; border: .3mm solid #777; }
+.warn { border: .6mm solid #000; }
+.toc { margin-bottom: 5mm; } .toc a { padding: 1.2mm 0; border-color: #999; font-size: 10.4pt; } .toc b { color: #000; }
+#start .two { display: block; } #start h2 { margin-top: 5mm; }
+</style>
+</head>
+<body>
+
+
+
+<section class="page" id="start">
+  <h1>Anleitung Schul-Tombola</h1><nav class="toc">
+    <a href="#start">Überblick und Anmeldung <b>1</b></a><a href="#admin">Vorbereitung im Admin <b>7</b></a>
+    <a href="#ausgabe">Preise ausgeben <b>2</b></a><a href="#steuern">Steuern am Festtag <b>8</b></a>
+    <a href="#stapel">Stapel und Glücksrad <b>3</b></a><a href="#plan">Checkliste <b>9</b></a>
+    <a href="#verkauf">Lose verkaufen <b>4</b></a><a href="#app">Windows-App, Status, Backup <b>10</b></a>
+    <a href="#losraum">Losraum <b>5</b></a><a href="#hilfe">Wenn etwas klemmt <b>11</b></a>
+    <a href="#beamer">Beamer <b>6</b></a>
+  </nav><h2>Überblick</h2>
+  <p class="lead">Alles läuft im Browser unter <b>tombola.kotte-truenas.de</b>. Jeder Platz hat seine eigene Seite, und alle Seiten aktualisieren sich von selbst.</p>
+  <table>
+    <tr><th>Platz</th><th>Adresse</th><th>Gerät</th><th>Anmeldung</th></tr>
+    <tr><td>Preis-Ausgabe</td><td>/stand</td><td>iPad oder Laptop</td><td>Kürzel + PIN oder Stand-PIN</td></tr>
+    <tr><td>Los-Verkauf</td><td>/verkauf</td><td>Handy</td><td>Kürzel + PIN oder Stand-PIN</td></tr>
+    <tr><td>Losraum</td><td>/losraum</td><td>Bildschirm oder Tablet</td><td>Kürzel + PIN oder Stand-PIN</td></tr>
+    <tr><td>Beamer</td><td>/display</td><td>PC am Beamer</td><td>keine</td></tr>
+    <tr><td>Verwaltung</td><td>/admin</td><td>PC, Tablet oder Handy</td><td>Admin-PIN</td></tr>
+  </table>
+  <h2>So meldest du dich an</h2>
+  <ol>
+    <li>Adresse öffnen, zum Beispiel <b>tombola.kotte-truenas.de/stand</b>.</li>
+    <li>Dein Kürzel eintippen. Es steht auf deinem Zugangs-Zettel.</li>
+    <li>Deine 4-stellige PIN tippen und mit dem Pfeil bestätigen.</li>
+  </ol>
+  <p>Mit der gemeinsamen Stand-PIN oder der Admin-PIN bleibt das Kürzel leer. Auf dem Zugangs-Zettel ist außerdem ein QR-Code, der direkt zur Anmeldung führt.</p>
+  <div class="two" style="margin-top:5mm">
+    
+    <div>
+      <div class="note" style="margin-top:0"><p><b>Deine PIN gehört dir.</b> Jede Ausgabe und jeder Verkauf wird mit deinem Namen gespeichert. Gib die PIN nicht weiter und melde dich ab, wenn du den Platz verlässt.</p></div>
+      <p><b>Auf iPad und iPhone:</b> in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Danach startet die Tombola wie eine App im Vollbild.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="ausgabe">
+  <h1>Preise ausgeben</h1>
+  <p class="lead">Beim ersten Start fragt das iPad, welche Kasse es ist. Wähle deine Nummer, sie steht danach oben in der Leiste.</p>
+  <div class="two">
+    <img src="img-eco/stand.png" alt="Ausgabe mit eingetipptem Los Rot 77">
+    <ol>
+      <li>Links die <b>Farbe</b> des Loses antippen.</li>
+      <li>Die <b>Nummer</b> eintippen.</li>
+      <li><span class="k">Los prüfen</span> antippen.</li>
+      <li>Ergebnis lesen und handeln, siehe Tabelle.</li>
+    </ol>
+  </div>
+  <p style="margin-top:3mm">Mit Tastatur geht es genauso: Buchstabe auf dem Farbfeld, Nummer, Enter.</p>
+  <table>
+    <tr><th>Anzeige</th><th>Was du tust</th></tr>
+    <tr><td>Gewinn!</td><td>Preis am angezeigten Lagerplatz holen, Preis-Tag vergleichen, übergeben. Dann <span class="k">Preis übergeben (Abhaken)</span>. Will der Gast später kommen: <span class="k">Später abholen</span>.</td></tr>
+    <tr><td>HAUPTPREIS!</td><td>Standleitung rufen. Erst wenn sie mit der Admin-PIN freigibt, lässt sich der Preis abhaken.</td></tr>
+    <tr><td>Leider eine Niete.</td><td><span class="k">Weiter</span>. Ist der Nieten-Zähler voll, zeigt das iPad „Trostpreis fällig!“.</td></tr>
+    <tr><td>Schon eingelöst!</td><td>Uhrzeit vorlesen. Steht dort „noch nicht abgeholt“, kannst du mit <span class="k">Jetzt ausgeben</span> übergeben. Sonst gibt es nichts mehr.</td></tr>
+    <tr><td>Los unbekannt</td><td>Farbe und Nummer noch einmal mit dem Los vergleichen und neu eingeben.</td></tr>
+  </table>
+  <div class="two">
+    <img src="img-eco/gewinn.png" alt="Gewinn-Anzeige für einen Hauptpreis">
+    <div>
+      <p><b>Vertippt?</b> Nach einer Niete oder Ausgabe erscheint unten 30 Sekunden lang ein Knopf zum Rückgängigmachen.</p>
+      <p><b>Preis fehlt oder ist kaputt?</b> <span class="k">Preis tauschen (Notfall)</span> zeigt freie Ersatzpreise. Dafür braucht es die Admin-PIN.</p>
+      <p><b>Abholung offen:</b> Rechts stehen alle Gewinne, die noch niemand bekommen hat. Haken antippen, sobald der Preis übergeben ist.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="stapel">
+  <h1>Stapel und Glücksrad</h1>
+  <h2 style="margin-top:0">Viele Lose auf einmal prüfen</h2>
+  <p>Kommt jemand mit einer Handvoll Losen, sammelst du sie erst und prüfst sie zusammen.</p>
+  <img class="shot" src="img-eco/stapel.png" alt="Stapel-Modus mit vier Losen" style="width:136mm">
+  <ol>
+    <li>Oben <span class="k">Stapel</span> antippen.</li>
+    <li>Jedes Los wie gewohnt eingeben: Farbe, Nummer, <span class="k">Zum Stapel</span>. Ein falsches Los nimmst du mit dem kleinen × wieder heraus.</li>
+    <li><span class="k">Alle prüfen</span> antippen. Du bekommst eine Liste mit Gewinnen, Lagerplätzen und Nieten.</li>
+    <li>Die Gewinne stehen danach unter „Abholung offen“. Dort hakst du sie einzeln ab.</li>
+  </ol>
+  <p>In einen Stapel passen bis zu 60 Lose. Doppelte Lose erkennt das iPad schon beim Eingeben.</p>
+  <h2>Nieten-Glücksrad</h2>
+  <p>Gäste können Nieten sammeln und gegen einen Dreh am Glücksrad tauschen. Wie viele Nieten ein Dreh kostet, steht im Glücksrad-Fenster.</p>
+  <ol>
+    <li>Nieten-Lose nachzählen und <b>einsammeln</b>, damit sie nicht zweimal benutzt werden.</li>
+    <li>Oben <span class="k">Nieten-Glücksrad</span> antippen und drehen.</li>
+    <li>Das Ergebnis erscheint am iPad. Gewinn direkt ausgeben.</li>
+  </ol>
+  <div class="note"><p><b>Neuer Gast am iPad?</b> Tippe auf <span class="k">Neuer Kunde</span>. Dann beginnt der Nieten-Zähler wieder bei null.</p></div>
+</section>
+
+<section class="page" id="verkauf">
+  <h1>Lose verkaufen</h1>
+  <p class="lead">Das Handy rechnet Preis und Rückgeld aus. Beim ersten Start wählst du, welche Verkaufs-Kasse du bist.</p>
+  <div class="side">
+    <div>
+      <ol>
+        <li>Paket antippen. Mehrmals tippen heißt mehrmals verkaufen. Mit dem Minus nimmst du eins zurück.</li>
+        <li>Den Betrag oben rechts kassieren.</li>
+        <li>Antippen, was der Gast gibt: <span class="k">Passend</span>, <span class="k">5 €</span>, <span class="k">10 €</span>, <span class="k">20 €</span> oder <span class="k">50 €</span>. Andere Beträge tippst du bei „Gegeben“ ein.</li>
+        <li>Rückgeld ablesen und herausgeben.</li>
+        <li><span class="k">Verkauf abschließen</span> antippen und die Lose übergeben.</li>
+      </ol>
+      <p><b>Falsch gebucht?</b> Direkt nach dem Verkauf erscheint 10 Sekunden lang ein Storno-Knopf. Danach kann nur noch der Admin stornieren.</p>
+      <p><b>Großer Andrang?</b> <span class="k">Schnell</span> schaltet die Schnellkasse ein. Dort tippst du nur noch die Anzahl der Lose.</p>
+    </div>
+    <img src="img-eco/verkauf.png" alt="Verkauf am Handy mit Rückgeld">
+  </div>
+  <h2>Wechselgeld und Kassensturz</h2>
+  <div class="side">
+    <div>
+      <p>Tippe oben auf das <b>Auge</b>. Dort steht, wie viel Geld in deiner Kasse sein muss.</p>
+      <ol>
+        <li><b>Vor dem ersten Verkauf:</b> Wechselgeld zählen, bei „Wechselgeld-Start“ eintragen und speichern.</li>
+        <li><b>Am Ende:</b> alles Geld zählen, bei „Gezählt (Ist)“ eintragen und speichern.</li>
+        <li>Grün bedeutet: Es stimmt genau. Bei Rot zählst du noch einmal nach und sagst dann der Standleitung Bescheid.</li>
+      </ol>
+      <div class="note"><p>Bleib den ganzen Tag beim selben Handy und demselben Browser. Die Kasse gehört zu diesem Gerät.</p></div>
+    </div>
+    <img src="img-eco/kasse.png" alt="Kassensturz am Handy">
+  </div>
+</section>
+
+<section class="page" id="losraum">
+  <h1>Losraum</h1>
+  <p class="lead">Der Bildschirm im Losraum zeigt, welche Preise gerade geholt werden müssen. Er kann den ganzen Tag laufen.</p>
+  <img class="shot" src="img-eco/losraum.png" alt="Losraum mit offenen Abholungen">
+  <div class="two">
+    <div>
+      <h2 style="margin-top:0">Jetzt holen</h2>
+      <ol>
+        <li>Neuer Gewinn erscheint in der Liste.</li>
+        <li>Lagerplatz ablesen und Preis holen.</li>
+        <li>Preis-Tag vergleichen, zum Beispiel K-04.</li>
+        <li>Preis zum Stand bringen. Sobald er dort abgehakt ist, verschwindet der Eintrag.</li>
+      </ol>
+      <p>Ab 5 Minuten Wartezeit wird die Zeit rot.</p>
+    </div>
+    <div>
+      <h2 style="margin-top:0">Oben in der Leiste</h2>
+      <ul>
+        <li><b>Übersicht</b> zeigt Verkäufe, Gewinne, Nieten und den Verlauf pro Stunde.</li>
+        <li><b>Wechsel</b> stellt ein, wie oft die Anzeige zwischen beiden Ansichten umschaltet. Voreingestellt ist 1 Minute.</li>
+        <li><b>Ton</b> spielt ein Signal, wenn ein neuer Gewinn dazukommt.</li>
+      </ul>
+    </div>
+  </div>
+  <img src="img-eco/losraum-zahlen.png" alt="Übersicht mit Zahlen im Losraum" style="width:100mm;margin-top:2mm">
+</section>
+
+<section class="page" id="beamer">
+  <h1>Beamer</h1>
+  <p class="lead">Der Beamer zeigt die Hauptpreise im Lostopf und feiert jeden großen Gewinn im Vollbild.</p>
+  <img class="shot" src="img-eco/beamer.png" alt="Beamer-Ansicht mit Hauptpreisen">
+  <h2>Einrichten</h2>
+  <ol>
+    <li>Am Beamer-PC <b>tombola.kotte-truenas.de/display</b> öffnen.</li>
+    <li>Einmal auf <span class="k">Audio aktivieren &amp; Vollbild</span> klicken. Ohne diesen Klick sperrt der Browser den Ton.</li>
+    <li>Lautstärke am PC prüfen und im Admin einen Ton vom Soundboard abspielen.</li>
+    <li>Energiesparen am PC ausschalten.</li>
+  </ol>
+  <p>Lautstärke und Stumm erscheinen unten links, sobald du die Maus bewegst.</p>
+  <h2>Was der Beamer von selbst macht</h2>
+  <ul>
+    <li>Hauptpreise wechseln durch. Vergebene bekommen den Stempel „Gewonnen“.</li>
+    <li>Das Laufband zeigt die letzten Gewinne.</li>
+    <li>Zwischendurch erscheint Werbung für das Glücksrad.</li>
+    <li>Läuft Musik, steht der Titel unten rechts.</li>
+  </ul>
+  <div class="note"><p><b>Für Besucher-Handys:</b> Im Admin gibt es unter „Übersicht“ ein QR-Code-Schild zum Drucken. Damit sehen Gäste den Stand live auf dem eigenen Handy.</p></div>
+</section>
+
+<section class="page" id="admin">
+  <h1>Vorbereitung im Admin</h1>
+  <p class="lead">Diese Schritte macht die Standleitung vor dem Fest, am besten in dieser Reihenfolge.</p>
+  <div class="two">
+    <div>
+      <h2 style="margin-top:0">1. Farben &amp; Lose</h2>
+      <p>Farben der Losrollen anlegen. Im Bulk-Generator Farben wählen, Nummern von und bis eintragen, <span class="k">Lose anlegen</span>.</p>
+    </div>
+    <img src="img-eco/admin-tickets.png" alt="Farben und Lose">
+    <div>
+      <h2 style="margin-top:0">2. Preise</h2>
+      <p>Mit <span class="k">+ Neuer Preis</span> jeden Preis eintragen: Name, Kategorie, Anzahl, Lagerplatz, Preis-Tag und Sponsor. Ohne Lagerplatz muss am Festtag jemand suchen.</p>
+    </div>
+    <img src="img-eco/admin-prizes.png" alt="Preise und Sponsoren">
+    <div>
+      <h2 style="margin-top:0">3. Verteilung</h2>
+      <p>Links kannst du einen Preis auf ein bestimmtes Los legen. Rechts verteilt <span class="k">Zufällig verteilen</span> alle übrigen Preise. Lose ohne Preis sind Nieten.</p>
+    </div>
+    <img src="img-eco/admin-assign.png" alt="Verteilung">
+    <div>
+      <h2 style="margin-top:0">4. Einstellungen</h2>
+      <p>Name des Festes, Los-Pakete mit Preisen, Glücksrad und Trostpreis festlegen. Unter „Team &amp; Zugänge“ Namen eintragen, <span class="k">Anlegen</span> und die Zettel zum Ausschneiden drucken.</p>
+    </div>
+    <img src="img-eco/admin-settings.png" alt="Einstellungen">
+  </div>
+  <div class="warn" style="margin-top:5mm"><p><b>Nach dem Testen aufräumen:</b> Einstellungen, Gefahrenzone, <span class="k">Testdaten zurücksetzen</span>. Alle Lose sind dann wieder offen, Preise und Verteilung bleiben. Zieh vorher ein DB-Backup. Während des Festes fasst du diesen Bereich nicht an.</p></div>
+</section>
+
+<section class="page" id="steuern">
+  <h1>Steuern am Festtag</h1>
+  <p class="lead">Auf der Admin-Seite „Übersicht“ siehst du alles live. Sie funktioniert auch auf dem Handy.</p>
+  <img class="shot" src="img-eco/admin-dashboard.png" alt="Admin-Übersicht" style="width:140mm">
+  <table>
+    <tr><th>Bereich</th><th>Wofür</th></tr>
+    <tr><td>Geräte-Monitor</td><td>Grün heißt verbunden, Rot heißt offline. Den Akkustand verraten iPads und iPhones nicht, dort steht „k. A.“.</td></tr>
+    <tr><td>Musik (Beamer)</td><td>Lieder hochladen (bis 60 MB je Datei), abspielen, weiterschalten und Lautstärke regeln. Der Ton kommt am Beamer.</td></tr>
+    <tr><td>Soundboard</td><td>Trommelwirbel, Fanfare, Gong für Durchsagen und Sad Trombone.</td></tr>
+    <tr><td>Endspurt-Modus</td><td>Blendet ein Banner auf dem Beamer ein, zum Beispiel mit der Zahl der übrigen Hauptpreise.</td></tr>
+    <tr><td>Beamer-Steuerung</td><td>Anzeige anpassen und die Glücksrad-Werbung sofort zeigen.</td></tr>
+    <tr><td>Verkauf</td><td>Eigener Menüpunkt: Umsatz, Verkäufe pro Gerät, alle Wechselgeld-Kassen und Storno.</td></tr>
+  </table>
+  <h2>Gäste mit Problemen</h2>
+  <p>Unter „Farben &amp; Lose“ kannst du jedes Los suchen. Dort siehst du, ob es eingelöst ist, und kannst es zurücksetzen, wenn am Stand etwas falsch gelaufen ist.</p>
+</section>
+
+<section class="page" id="plan">
+  <h1>Checkliste</h1>
+  <div class="two">
+    <div>
+      <h2 style="margin-top:0">Am Tag vorher</h2>
+      <ul class="check">
+        <li>Alle Preise eingetragen, mit Lagerplatz und Preis-Tag</li>
+        <li>Preise zufällig verteilt</li>
+        <li>An jedem Gerät ein Los geprüft und einen Verkauf gebucht</li>
+        <li>Musik und Soundboard am Beamer gehört</li>
+        <li>DB-Backup gezogen, dann Testdaten zurückgesetzt</li>
+        <li>Zugangs-Zettel gedruckt und verteilt</li>
+        <li>Alle Geräte geladen, Ladekabel eingepackt</li>
+      </ul>
+      <h2>Vor dem Öffnen</h2>
+      <ul class="check">
+        <li>Internet an allen Plätzen geprüft</li>
+        <li>Jedes iPad hat seine Kassen-Nummer</li>
+        <li>Wechselgeld gezählt und am Handy eingetragen</li>
+        <li>Beamer läuft im Vollbild mit Ton</li>
+        <li>Losraum-Bildschirm läuft</li>
+        <li>Geräte-Monitor zeigt alle Geräte grün</li>
+        <li>Standleitung ist für Hauptpreise erreichbar</li>
+      </ul>
+    </div>
+    <div>
+      <h2 style="margin-top:0">Während des Festes</h2>
+      <ul class="check">
+        <li>Ab und zu in den Geräte-Monitor schauen</li>
+        <li>„Abholung offen“ im Blick behalten</li>
+        <li>Zwischendurch ein DB-Backup ziehen</li>
+        <li>Gegen Ende den Endspurt-Modus einschalten</li>
+      </ul>
+      <h2>Nach dem Fest</h2>
+      <ul class="check">
+        <li>Letzte Abholungen durchsagen</li>
+        <li>Jede Verkaufs-Kasse zählt und trägt den Betrag ein</li>
+        <li>Wechselgeld-Kassen im Admin unter „Verkauf“ vergleichen</li>
+        <li>Abschlussbericht als PDF speichern</li>
+        <li>DB-Backup ziehen und sicher ablegen</li>
+        <li>Auf allen Geräten abmelden</li>
+      </ul>
+      <div class="note"><p><b>Wichtige Nummern</b></p><p>Standleitung: ______________________</p><p>Technik: ___________________________</p><p>WLAN: ____________________________</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="app">
+  <h1>Windows-App, Status, Backup</h1>
+  <h2 style="margin-top:0">Windows-App „Tombola“</h2>
+  <p>Auf dem PC kannst du statt des Browsers die App benutzen. Sie zeigt dieselbe Tombola mit denselben Daten. Das Menü oben erscheint, wenn du <b>Alt</b> drückst.</p>
+  <table>
+    <tr><th>Taste</th><th>Öffnet</th></tr>
+    <tr><td>Strg + 1 bis 5</td><td>Admin, Ausgabe, Verkauf, Losraum, Status</td></tr>
+    <tr><td>Strg + B</td><td>Beamer in eigenem Fenster, bei zwei Bildschirmen im Vollbild auf dem zweiten</td></tr>
+    <tr><td>F11 / Esc</td><td>Vollbild umschalten / Vollbild am Beamer verlassen</td></tr>
+  </table>
+  <p>Die Adresse des Servers änderst du unter „Tombola“, „Server-Adresse …“.</p>
+  <h2>Server-Status und Nachrichten aufs Handy</h2>
+  <div class="two">
+    <img src="img-eco/status.png" alt="Status-Seite">
+    <div>
+      <p>Im Admin auf <span class="k">Server-Status</span>. Dort siehst du Geräte, freien Speicher und Fehler.</p>
+      <ol>
+        <li>App „ntfy“ aufs Handy laden.</li>
+        <li>Darin ein Thema mit schwer zu erratendem Namen abonnieren.</li>
+        <li>Die Adresse <b>https://ntfy.sh/dein-thema</b> auf der Status-Seite eintragen und speichern.</li>
+        <li><span class="k">Test senden</span> antippen.</li>
+      </ol>
+    </div>
+  </div>
+  <p style="margin-top:3mm">Gemeldet werden Hauptgewinne, Geräte, die offline gehen, fast leere Akkus und Server-Fehler.</p>
+  <h2>Backup sichern und einspielen</h2>
+  <ul>
+    <li><b>Sichern:</b> Admin, Übersicht, <span class="k">DB-Backup</span>. Die Datei an einem sicheren Ort ablegen, sie enthält alle Daten.</li>
+    <li><b>Einspielen:</b> Admin, Einstellungen, Gefahrenzone, <span class="k">Backup einspielen (.db)</span>. Die App startet danach kurz neu.</li>
+  </ul>
+  <p>Bilder und Musik sind im DB-Backup nicht enthalten.</p>
+  <div class="warn"><p>Ein eingespieltes Backup ersetzt <b>alle</b> aktuellen Daten. Der Stand davor wird auf dem Server gesichert.</p></div>
+  <p><b>Update:</b> Admin, Einstellungen, Update. Das dauert 1 bis 2 Minuten, die App ist dabei kurz weg. Nie während des Festes.</p>
+</section>
+
+<section class="page" id="hilfe">
+  <h1>Wenn etwas klemmt</h1>
+  <table>
+    <tr><th>Problem</th><th>Lösung</th></tr>
+    <tr><td>Anmeldung geht nicht</td><td>Kürzel prüfen. Bei der Stand-PIN bleibt das Kürzel leer. Nach mehreren Fehlversuchen kurz warten. Der Admin kann unter „Team &amp; Zugänge“ eine neue PIN vergeben.</td></tr>
+    <tr><td>„Bitte zuerst die Losfarbe antippen“</td><td>Links die Farbe wählen, dann noch einmal prüfen.</td></tr>
+    <tr><td>Seite reagiert nicht</td><td>WLAN prüfen und Seite neu laden. Gespeicherte Verkäufe und Einlösungen gehen dabei nicht verloren.</td></tr>
+    <tr><td>Ein Gerät ist ausgefallen</td><td>Ersatzgerät nehmen, anmelden und dieselbe Kassen-Nummer wählen. Beim Verkauf zählt das Ersatzgerät als eigene Kasse: Geld vorher zählen.</td></tr>
+    <tr><td>Internet ist weg</td><td>Handy-Hotspot einschalten. Bis es wieder läuft: Ausgabe anhalten oder Losfarbe, Nummer und Verkäufe auf Papier notieren und später eintragen.</td></tr>
+    <tr><td>Kein Ton am Beamer</td><td>Am Beamer einmal auf „Audio aktivieren“ klicken. Dann Stumm und Lautstärke unten links prüfen, danach die Lautstärke am PC.</td></tr>
+    <tr><td>Kein Ton am iPad</td><td>Stummschalter und Fokus-Modus ausschalten, dann das Lautsprecher-Symbol oben prüfen.</td></tr>
+    <tr><td>Musik lässt sich nicht hochladen</td><td>Nur Audiodateien bis 60 MB, zum Beispiel mp3 oder m4a.</td></tr>
+    <tr><td>Los angeblich schon eingelöst</td><td>Admin, „Farben &amp; Lose“, Los suchen. Dort steht der Stand des Loses. Im Zweifel entscheidet die Standleitung.</td></tr>
+    <tr><td>Preis ist nicht am Lagerplatz</td><td>Am iPad „Preis tauschen (Notfall)“ mit Admin-PIN. Taucht er wieder auf: Admin, Preise, „1× wiedergefunden“.</td></tr>
+    <tr><td>App zeigt „Server nicht erreichbar“</td><td>Internet prüfen, dann „Erneut versuchen“. Hilft das nicht, die Technik anrufen.</td></tr>
+  </table>
+  <div class="note"><p><b>Ruhe bewahren:</b> Jedes Los kann nur einmal einen Preis bekommen, auch wenn zwei Kassen es gleichzeitig prüfen. Falsche Eingaben lassen sich im Admin korrigieren.</p></div>
+</section>
+</body>
+</html>
