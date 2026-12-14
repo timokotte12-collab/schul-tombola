@@ -407,3 +407,35 @@
   .np, .np.is-on { transform: none; }
   .np.is-playing .np__eq i { animation: none; transform: scaleY(.7); }
 }
+
+/* --- Zwischenseiten: Inhalt oben, unten bleibt immer ein Hauptpreis stehen ---------------- */
+.nag { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0; padding: 0; }
+.nag__page { min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 4vw; padding: 3.4vw 6vw 2vw; }
+.nag__wheel { width: min(100%, 58vh); }
+.keep { display: flex; align-items: center; gap: 1.8vw; padding: 1.1vw 6vw; background: var(--stage); color: var(--cream); min-width: 0; }
+.keep[hidden] { display: none; }
+.keep__img { flex: none; width: 7.4vw; height: 7.4vw; object-fit: cover; border-radius: .5vw; }
+.keep__img.ph { display: grid; place-items: center; background: var(--bulb); color: var(--ink-blue); }
+.keep__img.ph svg { width: 54%; height: 54%; }
+.keep__txt { min-width: 0; max-width: 52vw; }
+.keep__txt p { font-size: max(13px, 1.35vw); font-weight: 600; color: var(--muted); }
+.keep__txt b { display: block; font-size: clamp(1.4rem, 3.2vw, 4.6rem); font-weight: 800; font-stretch: 78%; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Preistafel: Zeilenhöhe richtet sich nach der Zahl der Pakete (1 bis 8) */
+.nag.is-prices { background: var(--cream); }
+.is-prices .nag__page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: stretch; gap: 1.4vw; padding: 2.6vw 6vw 1.6vw; }
+.tariff__title { font-size: clamp(2rem, 5.2vw, 7.4rem); font-weight: 800; font-stretch: 75%; line-height: .95; letter-spacing: -.03em; }
+.tariff { --row: min(calc(56vh / (var(--n) + .7)), 8.4vw); width: 100%; align-self: center; border-collapse: collapse; font-weight: 800; font-stretch: 80%; font-size: calc(var(--row) * .58); line-height: 1; }
+.tariff th { padding: 0 1.6vw .7vw; text-align: left; font-size: max(13px, 1.5vw); font-weight: 600; font-stretch: 100%; color: #4B5A52; }
+.tariff td { height: var(--row); padding: 0 1.6vw; border-top: .18vw solid #CCD3CB; white-space: nowrap; }
+.tariff tbody tr:first-child td { border-top-color: var(--ink-blue); }
+.tariff th:last-child, .tariff td:last-child { text-align: right; }
+.tariff__price { font-size: 1.12em; letter-spacing: -.02em; }
+.tariff .is-best td { background: var(--bulb); border-top-color: var(--bulb); }
+@media (max-aspect-ratio: 4/3) {
+  .nag__page { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; }
+  .nag { justify-items: stretch; }
+  .is-prices .nag__page { justify-items: stretch; text-align: left; }
+  .nag__wheel { width: min(50vw, 40vh); }
+  .keep { text-align: left; }
+}

@@ -49,28 +49,36 @@ function renderState(s) {
   applyBeamer(s.beamer);
 }
 
+// Hauptpreise fürs Rampenlicht. Sind alle vergeben, bleiben die gewonnenen stehen (klar gekennzeichnet)
+function spotList() {
+  const all = lastState?.prizes || [];
+  const open = all.filter((p) => p.remaining > 0);
+  return open.length ? { list: open, gone: false } : { list: all, gone: true };
+}
+
 // Großer Hauptpreis im Rampenlicht – wechselt automatisch
 function renderSpot(keep = false) {
   const el = $('#spot');
-  const list = (lastState?.prizes || []).filter((p) => p.remaining > 0);
+  const { list, gone } = spotList();
   if (!list.length) {
-    el.innerHTML = lastState?.prizes?.length
-      ? '<div class="spot__done"><b>Alle Hauptpreise sind vergeben!</b><span>Herzlichen Glückwunsch an alle Gewinner – und danke an unsere Sponsoren.</span></div>'
-      : '<div class="spot__done"><b>Gleich geht\'s los!</b><span>Die Hauptpreise werden gleich vorgestellt.</span></div>';
+    el.innerHTML = '<div class="spot__done"><b>Gleich geht\'s los!</b><span>Die Hauptpreise werden gleich vorgestellt.</span></div>';
     el.dataset.id = '';
+    renderKeep();
     return;
   }
   spotIdx = ((keep ? spotIdx : spotIdx + 1) % list.length + list.length) % list.length;
   const p = list[spotIdx];
+  renderKeep();
   if (keep && el.dataset.id === String(p.id) && el.dataset.left === String(p.remaining)) return;
   el.dataset.id = p.id; el.dataset.left = p.remaining;
   el.innerHTML = `
     <div class="spot__visual">${visual(p, 'spot__img')}</div>
     <div class="spot__text">
-      <p class="spot__kicker">Hauptpreis · noch im Lostopf</p>
+      <p class="spot__kicker">${gone ? 'Alle Hauptpreise sind vergeben' : 'Hauptpreis · noch im Lostopf'}</p>
       <h2 class="spot__title">${esc(p.title)}</h2>
       ${p.description ? `<p class="spot__desc">${esc(p.description)}</p>` : ''}
       ${sponsorHtml(p, 'spot__sponsor')}
+      ${gone ? '<p class="spot__left">Schon gewonnen</p>' : ''}
       ${p.remaining > 1 ? `<p class="spot__left mono">${p.remaining}× zu gewinnen</p>` : ''}
     </div>
     <div class="spot__dots" aria-hidden="true">${list.map((_, i) => `<i class="${i === spotIdx ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -134,38 +142,90 @@ function renderTicker(s) {
   }
 }
 
-// --- Glücksrad-Werbung -----------------------------------------------------------------
-// Glücksrad-Werbung über den ganzen Bildschirm – im Admin steuerbar (Beamer-Steuerung)
+// --- Zwischenseiten: Glücksrad und Preistafel --------------------------------------------
+// Liegen über dem ganzen Bildschirm, unten bleibt immer ein Hauptpreis stehen.
+// Im Admin steuerbar (Beamer-Steuerung)
 let beamer = { mode: null, show: {} }; // erster applyBeamer() startet den Takt
-let nagTimer = null; let nagHide = null;
-function nagHtml() {
+let nagTimer = null; let nagHide = null; let nagStart = null;
+let nagPage = null; let nagTurn = 0;
+const packs = () => lastState?.packages || [];
+const euro = (c) => `${(c / 100).toFixed(c % 100 ? 2 : 0).replace('.', ',')}\u00a0€`;
+
+function wheelHtml() {
   const w = lastState?.wheel || { blanksPerSpin: 10, segments: [] };
-  return `<div class="nag__rays"></div><div class="nag__wheel" id="nagWheel"><div class="nag__rotor">${wheelSvg(w.segments, { uid: 'nag' })}</div></div>
+  return `<div class="nag__wheel" id="nagWheel"><div class="nag__rotor">${wheelSvg(w.segments, { uid: 'nag' })}</div></div>
     <div class="nag__copy"><p class="nag__big"><span class="mono">${w.blanksPerSpin}</span>&nbsp;Nieten<br>=&nbsp;1×&nbsp;Glücksrad</p>
     ${beamer.text ? `<p class="nag__small">${esc(beamer.text)}</p>` : ''}</div>`;
 }
-function showNag(ms) {
+// Preistafel: genau die Pakete der Verkaufs-Kasse. Ersparnis nur, wenn es ein Einzellos zum Vergleichen gibt
+function pricesHtml() {
+  const list = packs();
+  const single = list.find((p) => p.count === 1)?.price_cents;
+  const saving = (p) => (single ? Math.max(0, single * p.count - p.price_cents) : 0);
+  const anySaving = list.some((p) => saving(p) > 0);
+  const per = (p) => p.price_cents / p.count;
+  const best = anySaving ? Math.min(...list.map(per)) : -1;
+  return `<h2 class="tariff__title">So viel kosten die Lose</h2>
+    <table class="tariff" style="--n:${list.length}">
+      <thead><tr><th>Anzahl</th><th>Preis</th>${anySaving ? '<th>Du sparst</th>' : ''}</tr></thead>
+      <tbody>${list.map((p) => `<tr class="${per(p) === best ? 'is-best' : ''}">
+        <td><b class="mono">${p.count}</b> ${p.count === 1 ? 'Los' : 'Lose'}</td><td class="tariff__price">${euro(p.price_cents)}</td>
+        ${anySaving ? `<td>${saving(p) ? euro(saving(p)) : ''}</td>` : ''}</tr>`).join('')}</tbody>
+    </table>`;
+}
+// Der Hauptpreis, der gerade im Rampenlicht steht, bleibt auch auf den Zwischenseiten sichtbar
+function renderKeep() {
+  const el = $('#nagKeep'); if (!el) return;
+  const { list, gone } = spotList();
+  const p = list[spotIdx % (list.length || 1)];
+  el.hidden = !p;
+  if (!p || el.dataset.key === `${p.id}-${gone}`) return;
+  el.dataset.key = `${p.id}-${gone}`;
+  el.innerHTML = `${visual(p, 'keep__img')}<div class="keep__txt"><p>${gone ? 'Hauptpreis, schon gewonnen' : 'Hauptpreis, noch im Lostopf'}</p><b>${esc(p.title)}</b></div>`;
+}
+function fillNag() {
+  const el = $('#nag');
+  el.classList.toggle('is-prices', nagPage === 'prices');
+  el.innerHTML = `<div class="nag__page">${nagPage === 'prices' ? pricesHtml() : wheelHtml()}</div><div class="keep" id="nagKeep"></div>`;
+  el.dataset.key = nagKey();
+  renderKeep();
+}
+const nagKey = () => JSON.stringify(nagPage === 'prices' ? packs() : [beamer.text, lastState?.wheel?.blanksPerSpin, lastState?.wheel?.segments]);
+function showNag(page, ms) {
   if (showing) return;
+  if (page === 'prices' && !packs().length) return;
   const el = $('#nag');
   clearTimeout(nagHide);
-  el.innerHTML = nagHtml(); el.hidden = false; el.classList.remove('is-out');
+  nagPage = page; fillNag(); el.hidden = false; el.classList.remove('is-out');
   if (ms) nagHide = setTimeout(hideNag, ms);
 }
 function hideNag() {
   const el = $('#nag'); if (el.hidden) return;
+  if (beamer.mode === 'wheel' || (beamer.mode === 'prices' && packs().length)) { if (nagPage !== beamer.mode) showNag(beamer.mode, 0); return; }
   el.classList.add('is-out'); setTimeout(() => { if (el.classList.contains('is-out')) { el.hidden = true; el.innerHTML = ''; } }, 600);
+}
+// Hauptseite -> Glücksrad -> Hauptseite -> Preistafel -> …
+function nextNag() {
+  const pages = [beamer.promo && 'wheel', beamer.prices && packs().length && 'prices'].filter(Boolean);
+  if (pages.length) showNag(pages[nagTurn++ % pages.length], beamer.dur * 1000);
 }
 function applyBeamer(b) {
   if (!b) return;
-  const changedKey = JSON.stringify([b.promo, b.every, b.dur, b.mode]) !== JSON.stringify([beamer.promo, beamer.every, beamer.dur, beamer.mode]);
+  const key = (x) => JSON.stringify([x.promo, x.prices, x.every, x.dur, x.mode]);
+  const changedKey = key(b) !== key(beamer);
   beamer = b;
   for (const k of ['spot', 'counter', 'recent', 'strip', 'ticker']) document.body.classList.toggle(`hide-${k}`, b.show?.[k] === false);
-  if (!changedKey && !$('#nag').hidden && b.mode === 'wheel') { $('#nag').innerHTML = nagHtml(); return; }
-  if (!changedKey) return;
-  clearInterval(nagTimer); clearTimeout(nagHide);
-  if (b.mode === 'wheel') { showNag(0); return; }
+  const open = !$('#nag').hidden;
+  if (!changedKey) {
+    if (open && nagPage === 'prices' && !packs().length) hideNag();
+    else if (open && $('#nag').dataset.key !== nagKey()) fillNag();
+    else if (!open && b.mode !== 'normal') showNag(b.mode, 0);
+    return;
+  }
+  clearInterval(nagTimer); clearTimeout(nagHide); clearTimeout(nagStart);
+  if (b.mode !== 'normal') { hideNag(); showNag(b.mode, 0); return; }
   hideNag();
-  if (b.promo) { nagTimer = setInterval(() => showNag(b.dur * 1000), b.every * 1000); setTimeout(() => showNag(b.dur * 1000), 4000); }
+  if (b.promo || b.prices) { nagTimer = setInterval(nextNag, b.every * 1000); nagStart = setTimeout(nextNag, 4000); }
 }
 
 // Jemand hat am Stand gedreht -> kurz groß zeigen
@@ -303,6 +363,6 @@ live('public', {
   music: applyMusic,
   rush: renderRush,
   beamer: applyBeamer,
-  promo_now: () => showNag((beamer.dur || 12) * 1000),
+  promo_now: (e) => showNag(e?.page === 'prices' ? 'prices' : 'wheel', (beamer.dur || 12) * 1000),
   wheel_spin: (r) => setTimeout(() => showSpin(r), 4200),
 }, $('#live'));

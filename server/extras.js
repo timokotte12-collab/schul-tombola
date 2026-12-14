@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const { db, getSetting, setSetting, log, now, currentActor, withActor } = require('./db');
 const events = require('./events');
-const { AppError, changed } = require('./tombola');
+const { AppError, changed, getPackages } = require('./tombola');
 
 const int = (v, name) => {
   const n = Number(v);
@@ -55,13 +55,6 @@ const forgetDevice = (id) => { db.prepare('DELETE FROM devices WHERE id = ?').ru
 // ============================================================================
 // Verkaufs-Kasse
 // ============================================================================
-function getPackages() {
-  try {
-    const p = JSON.parse(getSetting('sale_packages', '[]'));
-    return Array.isArray(p) ? p : [];
-  } catch { return []; }
-}
-
 function setPackages(list) {
   if (!Array.isArray(list) || !list.length || list.length > 8) throw new AppError('1 bis 8 Pakete angeben');
   const clean = list.map((p) => {
@@ -72,6 +65,7 @@ function setPackages(list) {
   }).sort((a, b) => a.count - b.count);
   setSetting('sale_packages', JSON.stringify(clean));
   events.send('sale_config', { packages: clean }, 'staff');
+  changed();   // Preistafel auf dem Beamer
   return clean;
 }
 

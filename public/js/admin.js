@@ -340,11 +340,13 @@ async function loadBeamerCard() {
       <a class="btn btn--sm" href="/display" target="_blank" rel="noopener">Beamer öffnen</a> <a class="btn btn--sm" href="/gluecksrad" target="_blank" rel="noopener">Glücksrad-Seite</a></div>
     <form id="beamerForm" class="beamer-form">
       <fieldset class="beamer-mode"><legend>Anzeige</legend>
-        <label><input type="radio" name="mode" value="normal" ${b.mode !== 'wheel' ? 'checked' : ''}> Normal (Preise + Glücksrad-Werbung im Wechsel)</label>
-        <label><input type="radio" name="mode" value="wheel" ${b.mode === 'wheel' ? 'checked' : ''}> Nur Glücksrad (dauerhaft, ganzer Bildschirm)</label>
+        <label><input type="radio" name="mode" value="normal" ${b.mode === 'normal' ? 'checked' : ''}> Normal (Hauptpreise, Glücksrad und Preistafel im Wechsel)</label>
+        <label><input type="radio" name="mode" value="wheel" ${b.mode === 'wheel' ? 'checked' : ''}> Nur Glücksrad (dauerhaft)</label>
+        <label><input type="radio" name="mode" value="prices" ${b.mode === 'prices' ? 'checked' : ''}> Nur Preistafel (dauerhaft)</label>
       </fieldset>
-      <fieldset><legend>Glücksrad-Werbung im Normal-Modus</legend>
-        <label class="check"><input type="checkbox" name="promo" ${b.promo ? 'checked' : ''}> eingeschaltet</label>
+      <fieldset><legend>Zwischenseiten im Normal-Modus</legend>
+        <label class="check"><input type="checkbox" name="promo" ${b.promo ? 'checked' : ''}> Glücksrad-Werbung</label>
+        <label class="check"><input type="checkbox" name="prices" ${b.prices ? 'checked' : ''}> Preistafel (Los-Preise aus den Paketen)</label>
         <div class="row">
           <label class="field"><span>Alle … Sekunden</span><input class="input" type="number" name="every" min="15" max="600" value="${b.every}"></label>
           <label class="field"><span>Dauer (Sekunden)</span><input class="input" type="number" name="dur" min="4" max="60" value="${b.dur}"></label>
@@ -354,11 +356,11 @@ async function loadBeamerCard() {
       <fieldset><legend>Sichtbare Bereiche</legend>
         ${BEAMER_PARTS.map(([k, l]) => `<label class="check"><input type="checkbox" name="show_${k}" ${b.show[k] ? 'checked' : ''}> ${l}</label>`).join('')}
       </fieldset>
-      <div class="row"><button class="btn">Speichern</button><button type="button" class="btn btn--gold" id="promoNow">🎡 Glücksrad jetzt zeigen</button></div>
+      <div class="row"><button class="btn">Speichern</button><button type="button" class="btn btn--gold" data-beamer-page="wheel">🎡 Glücksrad jetzt zeigen</button><button type="button" class="btn btn--gold" data-beamer-page="prices">Preistafel jetzt zeigen</button></div>
     </form>`;
 }
 function beamerBody(f) {
-  return { mode: f.mode.value, promo: f.promo.checked, every: f.every.value, dur: f.dur.value, text: f.text.value,
+  return { mode: f.mode.value, promo: f.promo.checked, prices: f.prices.checked, every: f.every.value, dur: f.dur.value, text: f.text.value,
     show: Object.fromEntries(BEAMER_PARTS.map(([k]) => [k, f[`show_${k}`].checked])) };
 }
 $('#tab-dashboard').addEventListener('change', async (e) => {
@@ -371,8 +373,8 @@ $('#tab-dashboard').addEventListener('submit', async (e) => {
   if (await run(() => api('/api/admin/beamer', { method: 'PUT', body: beamerBody(e.target) }), 'Beamer gespeichert')) loadBeamerCard();
 });
 $('#tab-dashboard').addEventListener('click', async (e) => {
-  if (e.target.id !== 'promoNow') return;
-  await run(() => api('/api/admin/beamer/promo', { method: 'POST' }), 'Glücksrad läuft jetzt auf dem Beamer');
+  const page = e.target.closest('[data-beamer-page]')?.dataset.beamerPage; if (!page) return;
+  await run(() => api('/api/admin/beamer/promo', { method: 'POST', body: { page } }), `${page === 'prices' ? 'Preistafel' : 'Glücksrad'} läuft jetzt auf dem Beamer`);
 });
 
 // ============================================================================

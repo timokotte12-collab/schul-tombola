@@ -522,8 +522,16 @@ function rushState() {
   return { enabled: getSetting('rush_enabled', '0') === '1', text, template: getSetting('rush_text', '') };
 }
 
-// Beamer-Steuerung (Admin): Glücksrad-Werbung + sichtbare Bereiche
-const BEAMER_DEFAULT = { promo: true, every: 35, dur: 12, text: 'Wirf deine Nieten nicht weg! Sammeln, am Stand abgeben, drehen, gewinnen.', mode: 'normal', show: { spot: true, counter: true, recent: true, strip: true, ticker: true } };
+// Los-Pakete (Verkaufs-Kasse + Preistafel auf dem Beamer)
+function getPackages() {
+  try {
+    const p = JSON.parse(getSetting('sale_packages', '[]'));
+    return Array.isArray(p) ? p : [];
+  } catch { return []; }
+}
+
+// Beamer-Steuerung (Admin): Zwischenseiten (Glücksrad, Preistafel) + sichtbare Bereiche
+const BEAMER_DEFAULT = { promo: true, prices: true, every: 35, dur: 12, text: 'Wirf deine Nieten nicht weg! Sammeln, am Stand abgeben, drehen, gewinnen.', mode: 'normal', show: { spot: true, counter: true, recent: true, strip: true, ticker: true } };
 function beamerState() {
   let b = {}; try { b = JSON.parse(getSetting('beamer', '{}')) || {}; } catch { /* default */ }
   return { ...BEAMER_DEFAULT, ...b, show: { ...BEAMER_DEFAULT.show, ...(b.show || {}) } };
@@ -533,17 +541,22 @@ function setBeamer(body = {}) {
   const num = (v, min, max, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d; };
   const next = {
     promo: body.promo !== undefined ? !!body.promo : cur.promo,
+    prices: body.prices !== undefined ? !!body.prices : cur.prices,
     every: body.every !== undefined ? num(body.every, 15, 600, cur.every) : cur.every,
     dur: body.dur !== undefined ? num(body.dur, 4, 60, cur.dur) : cur.dur,
     text: body.text !== undefined ? String(body.text).trim().slice(0, 160) : cur.text,
-    mode: ['normal', 'wheel'].includes(body.mode) ? body.mode : cur.mode,
+    mode: ['normal', 'wheel', 'prices'].includes(body.mode) ? body.mode : cur.mode,
     show: Object.fromEntries(Object.keys(BEAMER_DEFAULT.show).map((k) => [k, body.show?.[k] !== undefined ? !!body.show[k] : cur.show[k]])),
   };
   setSetting('beamer', JSON.stringify(next));
   events.send('beamer', next, 'public');
   return next;
 }
-function beamerPromoNow() { events.send('promo_now', { at: Date.now() }, 'public'); return { ok: true }; }
+function beamerPromoNow(page) {
+  if (page === 'prices' && !getPackages().length) throw new AppError('Es sind noch keine Los-Pakete angelegt');
+  events.send('promo_now', { at: Date.now(), page: page === 'prices' ? 'prices' : 'wheel' }, 'public');
+  return { ok: true };
+}
 
 function setRush({ enabled, text }) {
   if (text !== undefined) {
@@ -581,7 +594,7 @@ function displayState() {
   return {
     eventName: getSetting('event_name', 'Tombola'),
     prizes, lastWins, sponsors,
-    counts: topCounts(), rush: rushState(), beamer: beamerState(),
+    counts: topCounts(), rush: rushState(), beamer: beamerState(), packages: getPackages(),
     wheel: {
       blanksPerSpin: Number(getSetting('wheel_blanks_per_spin', 10)),
       segments: db.prepare('SELECT id, label, color FROM wheel_segments WHERE active = 1 AND weight > 0 AND (stock IS NULL OR stock > 0) ORDER BY sort_order, id').all(),
@@ -652,7 +665,7 @@ function wipeAll() {
 }
 
 module.exports = {
-  beamerState, setBeamer, beamerPromoNow,
+  getPackages, beamerState, setBeamer, beamerPromoNow,
   AppError, listColors, createColor, updateColor, deleteColor,
   bulkGenerate, deleteTicketRange, searchTickets, getTicket,
   redeem, issue, undo, pendingPickups, approve, swapOptions, swapPrize, markFound, auditLog,

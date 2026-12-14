@@ -248,7 +248,7 @@ admin.get('/rush', wrap(() => T.rushState()));
 admin.put('/rush', wrap((req) => T.setRush(req.body)));
 admin.get('/beamer', wrap(() => T.beamerState()));
 admin.put('/beamer', wrap((req) => T.setBeamer(req.body)));
-admin.post('/beamer/promo', wrap(() => T.beamerPromoNow()));
+admin.post('/beamer/promo', wrap((req) => T.beamerPromoNow(req.body?.page)));
 
 // Lose
 admin.get('/tickets', wrap((req) => T.searchTickets(req.query)));
