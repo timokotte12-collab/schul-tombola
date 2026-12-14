@@ -35,7 +35,7 @@ function renderQueue() {
 }
 
 async function loadPickups() {
-  const list = await api('/api/pickups');
+  const list = (await api('/api/pickups')).filter((t) => !t.secret);   // Hauptpreise bleiben bis zum Forum liegen
   const ids = new Set(list.map((t) => t.id));
   const fresh = state.known ? list.filter((t) => !state.known.has(t.id)) : [];
   for (const t of list) t.isNew = fresh.some((f) => f.id === t.id);
@@ -80,7 +80,7 @@ function renderOverview() {
     tile('Gewinne', t.won + t.issued, `${pct(t.won + t.issued, t.redeemed)} % der eingelösten`, 'lr-tile--gold'),
     tile('Nieten', t.blank, `${Math.round(s.blankRate * 100)} % · geplant ${Math.round(s.plannedBlankRate * 100)} %`),
     tile('Preise ausgegeben', t.issued, `von ${t.won + t.issued} Gewinnen`, '', pct(t.issued, t.won + t.issued)),
-    tile('Wartet auf Abholung', t.won, t.won ? 'siehe „Jetzt holen“' : 'alles abgeholt'),
+    tile('Wartet auf Abholung', state.pickups.length, state.pickups.length ? 'siehe „Jetzt holen“' : 'alles abgeholt'),
     o ? tile('Glücksrad-Drehs', o.spins) : '',
   ].join('');
   const byHour = new Map(s.hourly.map((h) => [Number(h.hour), h.n]));

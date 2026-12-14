@@ -75,12 +75,17 @@ function pushHistory(kind, t, extra = {}) {
 
 async function loadPickups() {
   const list = await api('/api/pickups');
-  state.pickups = list;
-  els.pickCount.textContent = list.length;
-  els.pickups.innerHTML = list.length ? list.map((t) => `
+  // Hauptpreise fürs Forum: hier nur, solange der Name noch fehlt
+  state.pickups = list.filter((t) => !t.secret || !t.winner_name);
+  const shown = state.pickups;
+  els.pickCount.textContent = shown.length;
+  els.pickups.innerHTML = shown.length ? shown.map((t) => (t.secret ? `
+    <li><span class="dot" style="background:${esc(t.color_hex)}"></span><span class="tk">${esc(t.color_name)} ${t.number}</span>
+      <span class="meta"><span><span class="chip chip--main">Hauptpreis</span></span><small>Name fehlt noch · ${ago(t.redeemed_at)}</small></span>
+      <button class="btn btn--sm btn--gold" data-winner="${t.id}">Name</button></li>` : `
     <li><span class="dot" style="background:${esc(t.color_hex)}"></span><span class="tk">${esc(t.color_name)} ${t.number}</span>
       <span class="meta"><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${needsCheck(t) ? ' <span class="chip chip--main">Hauptpreis</span>' : ''}</span><small>${esc(t.prize_location || 'kein Lagerplatz')} · ${ago(t.redeemed_at)}</small></span>
-      <button class="btn btn--sm" data-issue="${t.id}" aria-label="Als ausgegeben markieren">${icon.check}</button></li>`).join('')
+      <button class="btn btn--sm" data-issue="${t.id}" aria-label="Als ausgegeben markieren">${icon.check}</button></li>`)).join('')
     : '<li class="empty">Alles abgeholt.</li>';
 }
 
@@ -174,13 +179,25 @@ async function runBatch() {
   loadPickups();
   const name = (o) => `${esc(color(o.colorId)?.name || '')} ${o.number}`;
   openSheet(`<h2>Stapel geprüft: ${out.length} Lose</h2>
-    <div class="batch-sum"><span class="batch-sum__win"><b>${wins.length}</b> Gewinne</span><span><b>${blanks.length}</b> Nieten</span>${rest.length ? `<span class="batch-sum__warn"><b>${rest.length}</b> Hinweise</span>` : ''}</div>
-    ${wins.length ? `<h3>Gewinne holen</h3><ul class="batch-list">${wins.map((o) => { const t = o.r.ticket; return `<li><span class="dot" style="background:${esc(t.color_hex)}"></span><b>${name(o)}</b><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${t.requires_check ? ' <span class="chip chip--main">Hauptpreis: Freigabe nötig</span>' : ''}</span><small>${esc(t.prize_location || 'kein Lagerplatz')}</small></li>`; }).join('')}</ul>` : ''}
+    <div class="batch-sum"><span class="batch-sum__win"><b>${wins.length}</b> ${wins.length === 1 ? 'Gewinn' : 'Gewinne'}</span><span><b>${blanks.length}</b> ${blanks.length === 1 ? 'Niete' : 'Nieten'}</span>${rest.length ? `<span class="batch-sum__warn"><b>${rest.length}</b> Hinweise</span>` : ''}</div>
+    ${wins.length ? `<h3>Gewinne holen</h3><ul class="batch-list">${wins.map((o) => { const t = o.r.ticket; return `<li><span class="dot" style="background:${esc(t.color_hex)}"></span><b>${name(o)}</b><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${t.secret ? '' : t.requires_check ? ' <span class="chip chip--main">Hauptpreis: Freigabe nötig</span>' : ''}</span>${t.secret ? `<button class="btn btn--sm btn--gold" data-winner="${t.id}">Name eintragen</button>` : `<small>${esc(t.prize_location || 'kein Lagerplatz')}</small>`}</li>`; }).join('')}</ul>` : ''}
     ${rest.length ? `<h3>Hinweise</h3><ul class="batch-list">${rest.map((o) => `<li><b>${name(o)}</b><span>${o.error ? esc(o.error) : o.r.result === 'repeat' ? 'schon eingelöst' : o.r.result === 'not_found' ? 'gibt es nicht' : esc(o.r.result)}</span></li>`).join('')}</ul>` : ''}
     ${blanks.length ? `<p class="muted">Nieten: ${blanks.map(name).join(', ')}</p>` : ''}
-    <p class="muted">Gewinne stehen jetzt unter „Abholung offen“ und werden dort wie gewohnt abgehakt.</p>
+    <p class="muted">Gewinne stehen jetzt unter „Abholung offen“ und werden dort wie gewohnt abgehakt.${wins.some((o) => o.r.ticket.secret) ? ' Lose mit Hauptpreis zurückgeben: Sie müssen mit ins Forum.' : ''}</p>
     <button class="btn btn--primary btn--xl" data-close style="width:100%">Fertig</button>`,
-    (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+    (e) => {
+      if (e.target.closest('[data-close]')) return closeSheet();
+      const b = e.target.closest('[data-winner]'); if (!b) return;
+      const t = wins.find((o) => o.r.ticket.id === Number(b.dataset.winner)).r.ticket;
+      const html = els.sheet.querySelector('.sheet__card').innerHTML; const { onClick } = state.modal;
+      // Nach dem Eintragen zurück zur Stapel-Liste, dort mit Namen statt Knopf
+      askWinner(t).then((nt) => {
+        openSheet(html, onClick);
+        if (!nt) return;
+        Object.assign(t, nt);
+        els.sheet.querySelector(`[data-winner="${t.id}"]`).outerHTML = `<small>✓ ${esc(nt.winner_name)}, ${esc(nt.winner_class)}</small>`;
+      });
+    });
 }
 $('#batchBtn').addEventListener('click', toggleBatch);
 $('#batchBar').addEventListener('click', (e) => {
@@ -234,7 +251,7 @@ function showResult(r) {
 
   if (r.result === 'repeat') {
     const info = {
-      won: `Gewinn <b>${esc(t.prize_title)}</b> wurde noch <b>nicht abgeholt</b>. Lagerplatz: ${esc(t.prize_location || '–')}`,
+      won: t.secret ? `<b>Hauptpreis.</b> Er bleibt hier und wird im Forum vorgelesen. ${t.winner_name ? `Eingetragen: <b>${esc(t.winner_name)}, ${esc(t.winner_class)}</b>` : '<b>Der Name fehlt noch.</b>'}` : `Gewinn <b>${esc(t.prize_title)}</b> wurde noch <b>nicht abgeholt</b>. Lagerplatz: ${esc(t.prize_location || '–')}`,
       issued: `Preis <b>${esc(t.prize_title)}</b> wurde um <b class="mono">${fmtTime(t.issued_at)}</b> ausgegeben.`,
       blank: 'Das Los war eine Niete.',
     }[t.status];
@@ -243,8 +260,8 @@ function showResult(r) {
       <p class="when">Eingelöst um <b>${fmtTime(t.redeemed_at)}</b> <span class="muted">(${ago(t.redeemed_at)})</span></p>
       <p class="repeat-info">${statusChip[t.status]} ${info}</p>
       <div class="res__actions">
-        ${t.status === 'won' ? `<button class="btn btn--primary btn--xl" data-act="issue">${icon.check} Jetzt ausgeben</button>` : ''}
-        <button class="btn btn--xl ${t.status === 'won' ? '' : 'btn--primary'}" data-act="close">Verstanden <kbd>⏎</kbd></button>
+        ${t.secret ? `<button class="btn btn--xl ${t.winner_name ? '' : 'btn--gold'}" data-act="winner">${t.winner_name ? 'Name ändern' : 'Name und Klasse eintragen'}</button>` : t.status === 'won' ? `<button class="btn btn--primary btn--xl" data-act="issue">${icon.check} Jetzt ausgeben</button>` : ''}
+        <button class="btn btn--xl ${t.status === 'won' && !t.secret ? '' : 'btn--primary'}" data-act="close">Verstanden <kbd>⏎</kbd></button>
       </div>
     </div>`;
     sound.play('repeat');
@@ -268,7 +285,49 @@ function showResult(r) {
 
 const needsCheck = (t) => Boolean(t.requires_check) && !t.approved_at && t.status === 'won';
 
+// Hauptpreis fürs Forum: nur „Hauptpreis“ zeigen, Name + Klasse aufnehmen, Los zurückgeben
+function secretHtml(t) {
+  const saved = Boolean(t.winner_name);
+  return `<div class="res res--win res--main res--secret">
+      <div class="res__head"><h2 class="res__title">Hauptpreis!</h2>${ticketChip(t)}</div>
+      ${saved ? `<div class="secret-ok">${icon.check}<div><strong>${esc(t.winner_name)}, ${esc(t.winner_class)}</strong><span>ist für das Forum eingetragen.</span></div></div>
+        <p class="secret-say"><b>Gib das Los zurück.</b> Es ist der Nachweis und muss mit ins Forum.</p>`
+    : '<p class="secret-say">Welcher Hauptpreis es ist, wird erst <b>im Forum vorgelesen</b>. Trage jetzt Name und Klasse ein.</p>'}
+      <div class="res__actions">
+        ${saved ? `<button class="btn btn--primary btn--xl" data-act="close">Fertig <kbd>⏎</kbd></button><button class="btn" data-act="winner">Name ändern</button>`
+    : '<button class="btn btn--primary btn--xl" data-act="winner">Name und Klasse eintragen</button>'}
+        <button class="btn btn--ghost" data-act="undo">${icon.undo} Rückgängig</button>
+      </div>
+      ${saved ? '' : '<p class="res__hint">Ohne Namen bleibt das Los rechts unter „Abholung offen“ stehen.</p>'}
+    </div>`;
+}
+
+// Formular für Name + Klasse. Promise liefert das gespeicherte Los oder null
+function askWinner(t) {
+  return new Promise((resolve) => {
+    let saved = null;
+    openSheet(`<form class="winner-form" autocomplete="off">
+        <h2>Wer hat gewonnen?</h2><p class="muted">${esc(t.color_name)} ${t.number} · Der Name wird im Forum vorgelesen. Frag, ob das in Ordnung ist.</p>
+        <label class="field"><span>Vor- und Nachname</span><input class="input" name="name" maxlength="80" required minlength="2" autocapitalize="words" autocorrect="off" spellcheck="false" value="${esc(t.winner_name || '')}"></label>
+        <label class="field"><span>Klasse</span><input class="input" name="klass" maxlength="40" required autocorrect="off" spellcheck="false" placeholder="z. B. 7b" value="${esc(t.winner_class || '')}"><small>Kein Schüler? „Gast“ eintragen, am besten mit Bezug: „Gast, Mutter von Tim 7b“.</small></label>
+        <div class="sheet__actions"><button type="button" class="btn btn--ghost btn--xl" data-close>Abbrechen</button><button class="btn btn--primary btn--xl">Speichern</button></div>
+      </form>`, (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+    state.modal.onClose = () => resolve(saved);
+    const f = els.sheet.querySelector('form');
+    f.elements.name.focus();
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const b = f.querySelector('.btn--primary'); if (b.disabled) return; b.disabled = true;
+      try {
+        saved = await api(`/api/tickets/${t.id}/winner`, { method: 'PUT', body: { name: f.elements.name.value, klass: f.elements.klass.value } });
+        sound.play('tap'); toast(`${saved.winner_name} ist fürs Forum eingetragen`); loadPickups(); closeSheet();
+      } catch (ex) { b.disabled = false; sound.play('error'); toast(ex.message, 'error'); }
+    });
+  });
+}
+
 function winHtml(t) {
+  if (t.secret) return secretHtml(t);
   const locked = needsCheck(t);
   return `<div class="res res--win ${t.requires_check ? 'res--main' : ''}">
       ${t.requires_check ? `<div class="mainbanner ${locked ? '' : 'is-ok'}" role="alert">${icon.warn}<div>
@@ -525,6 +584,7 @@ async function resultAction(act) {
       if (nt) rerenderWin(nt);
       return;
     }
+    if (act === 'winner') { const nt = await askWinner(t); if (nt && state.result?.ticket?.id === t.id) rerenderWin(nt); return; }
     if (act === 'swap') return swapFlow(t);
     if (act === 'issue') {
       if (needsCheck(t)) { const nt = await approveTicket(t); if (nt) rerenderWin(nt); return; }
@@ -563,6 +623,8 @@ els.result.addEventListener('click', (e) => {
   else if (e.target === els.result) closeResult();
 });
 els.pickups.addEventListener('click', async (e) => {
+  const wid = Number(e.target.closest('[data-winner]')?.dataset.winner);
+  if (wid) { askWinner(state.pickups.find((p) => p.id === wid)); return; }
   const id = e.target.closest('[data-issue]')?.dataset.issue;
   if (!id) return;
   try {

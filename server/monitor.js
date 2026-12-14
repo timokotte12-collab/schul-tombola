@@ -84,7 +84,7 @@ async function notify(kind, text, { key = kind, cooldown = 0, force = false } = 
 const origSend = events.send;
 events.send = (event, data, channel) => {
   origSend(event, data, channel);
-  if (event === 'main_win') notify('main_win', `${data.ticket.color} ${data.ticket.number} hat „${data.prize.title}“ gewonnen.`, { key: `win:${data.ticket.color}${data.ticket.number}` });
+  if (event === 'main_win' && !data.reveal) notify('main_win', `${data.ticket.color} ${data.ticket.number} hat ${data.secret ? 'einen Hauptpreis' : `„${data.prize.title}“`} gewonnen.`, { key: `win:${data.ticket.color}${data.ticket.number}` });
 };
 
 // Geräte überwachen (alle 30 s)

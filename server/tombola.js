@@ -101,6 +101,7 @@ function deleteTicketRange({ colorId, from, to }) {
 const TICKET_SELECT = `
   SELECT t.id, t.number, t.status, t.prize_id, t.assign_mode, t.redeemed_at, t.issued_at,
          t.redeemed_station, t.issued_station, t.approved_at, t.approved_by,
+         t.winner_name, t.winner_class, t.revealed_at,
          c.id AS color_id, c.name AS color_name, c.hex AS color_hex,
          p.title AS prize_title, p.description AS prize_description, p.location AS prize_location,
          p.image AS prize_image, p.sponsor_name, p.sponsor_logo, p.tag AS prize_tag, p.category_id,
@@ -127,6 +128,89 @@ function searchTickets({ colorId, number, status, assigned, page = 1, perPage = 
   const rows = db.prepare(`${TICKET_SELECT} ${w} ORDER BY c.sort_order, t.number LIMIT ? OFFSET ?`)
     .all(...args, perPage, (page - 1) * perPage);
   return { total, page, perPage, rows };
+}
+
+// ============================================================================
+// Hauptpreise im Forum: Am Stand erfährt niemand, WELCHER Hauptpreis es ist.
+// Name + Klasse werden am Los gespeichert, verlesen wird später auf /forum (Admin).
+// ============================================================================
+const forumMode = () => getSetting('forum_mode', '1') === '1';
+const isMain = (t) => Boolean(t?.prize_id && (t.requires_check || t.show_on_display));
+const isSecret = (t) => forumMode() && isMain(t) && t.status !== 'issued' && !t.revealed_at;
+// Gleiche Bedingung in SQL (t = tickets, k = categories)
+const secretSql = () => (forumMode() ? "((k.requires_check = 1 OR k.show_on_display = 1) AND t.status = 'won' AND t.revealed_at IS NULL)" : '0');
+
+// Für alles, was am Stand/Losraum ankommt: Preis unkenntlich machen
+function mask(t) {
+  if (!isSecret(t)) return t;
+  return { ...t, secret: true, prize_id: null, prize_title: 'Hauptpreis', prize_description: '', prize_location: '', prize_image: null,
+    sponsor_name: '', sponsor_logo: null, prize_tag: '' };
+}
+
+function setWinner(ticketId, { name, klass } = {}, role, station = null) {
+  const t = getTicket(int(ticketId, 'Los'));
+  if (!t) throw new AppError('Los nicht gefunden', 404);
+  if (!isMain(t) || !['won', 'issued'].includes(t.status)) throw new AppError('Dieses Los hat keinen Hauptpreis gewonnen', 409);
+  const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+  name = clean(name); klass = clean(klass);
+  if (name.length < 2 || name.length > 80) throw new AppError('Bitte Vor- und Nachnamen eintragen');
+  if (!klass || klass.length > 40) throw new AppError('Bitte die Klasse eintragen (oder „Gast“)');
+  db.prepare('UPDATE tickets SET winner_name = ?, winner_class = ? WHERE id = ?').run(name, klass, t.id);
+  log('winner_saved', { role, station, ticketId: t.id });   // Name absichtlich nicht ins Protokoll
+  changed();
+  return getTicket(t.id);
+}
+
+function forumState() {
+  const main = db.prepare(`${TICKET_SELECT} WHERE t.prize_id IS NOT NULL AND (k.requires_check = 1 OR k.show_on_display = 1)`).all();
+  // Kleinste Tag-Nummer zuletzt: H-01 ist meist der größte Preis
+  const order = (a, b) => (b.prize_tag || '').localeCompare(a.prize_tag || '', 'de', { numeric: true }) || (a.prize_title || '').localeCompare(b.prize_title || '', 'de');
+  return {
+    enabled: forumMode(),
+    eventName: getSetting('event_name', 'Tombola'),
+    winners: main.filter((t) => t.status !== 'open').sort(order),
+    open: main.filter((t) => t.status === 'open').sort(order),
+  };
+}
+
+function forumTicket(ticketId) {
+  const t = getTicket(int(ticketId, 'Los'));
+  if (!t) throw new AppError('Los nicht gefunden', 404);
+  if (!isMain(t) || t.status === 'open') throw new AppError('Dieses Los hat keinen gezogenen Hauptpreis', 409);
+  return t;
+}
+// Verlesen: ab jetzt ist der Preis öffentlich. Mit beamer=true zusätzlich groß anzeigen (ohne Namen)
+function forumReveal(ticketId, { revealed = true, beamer = false } = {}) {
+  const t = forumTicket(ticketId);
+  if (!revealed && t.status === 'issued') throw new AppError('Der Preis ist schon übergeben', 409);
+  db.prepare('UPDATE tickets SET revealed_at = ? WHERE id = ?').run(revealed ? (t.revealed_at || now()) : null, t.id);
+  if (revealed && beamer) events.send('main_win', { ...publicWin(getTicket(t.id)), reveal: true }, 'public');
+  if (Boolean(t.revealed_at) !== Boolean(revealed)) log(revealed ? 'forum_reveal' : 'forum_hide', { role: 'admin', ticketId: t.id, prizeId: t.prize_id });
+  changed();
+  return forumState();
+}
+function forumHand(ticketId, handed) {
+  const t = forumTicket(ticketId);
+  if (handed && t.status === 'won') {
+    db.prepare("UPDATE tickets SET revealed_at = COALESCE(revealed_at, ?), approved_at = COALESCE(approved_at, ?), approved_by = COALESCE(approved_by, 'Forum') WHERE id = ?").run(now(), now(), t.id);
+    issue(t.id, 'admin');
+  } else if (!handed && t.status === 'issued') {
+    db.prepare("UPDATE tickets SET status = 'won', issued_at = NULL, issued_station = NULL WHERE id = ?").run(t.id);
+    log('forum_unhand', { role: 'admin', ticketId: t.id, prizeId: t.prize_id });
+    changed();
+  }
+  return forumState();
+}
+function setForumMode(on) {
+  setSetting('forum_mode', on ? '1' : '0');
+  log('admin_forum_mode', { role: 'admin', details: { enabled: !!on } });
+  changed();
+  return forumState();
+}
+function clearWinners() {
+  const r = db.prepare('UPDATE tickets SET winner_name = NULL, winner_class = NULL WHERE winner_name IS NOT NULL OR winner_class IS NOT NULL').run();
+  log('winners_cleared', { role: 'admin', details: { count: r.changes } });
+  return forumState();
 }
 
 // ============================================================================
@@ -167,6 +251,7 @@ function issue(ticketId, role, station = null) {
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status === 'issued') throw new AppError(`Preis wurde bereits ${fmtTime(t.issued_at)} ausgegeben`, 409);
   if (t.status !== 'won') throw new AppError('Dieses Los hat keinen offenen Gewinn', 409);
+  if (isSecret(t)) throw new AppError('Hauptpreise bleiben hier und werden im Forum übergeben', 409);
   // Vier-Augen-Check: Hauptpreise erst nach Freigabe durch die Standleitung
   if (t.requires_check && !t.approved_at) {
     const e = new AppError('HAUPTPREIS: erst von der Standleitung freigeben lassen', 423);
@@ -195,7 +280,7 @@ function undo(ticketId, role, station = null) {
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status === 'open') throw new AppError('Los ist bereits offen', 409);
   db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
-    issued_station = NULL, approved_at = NULL, approved_by = NULL WHERE id = ?`).run(t.id);
+    issued_station = NULL, approved_at = NULL, approved_by = NULL, winner_name = NULL, winner_class = NULL, revealed_at = NULL WHERE id = ?`).run(t.id);
   log('undo', { role, station, ticketId: t.id, prizeId: t.prize_id, details: { previous: t.status } });
   db.prepare(`INSERT INTO audit_logs (action, station, ticket_id, ticket_label, old_prize_id, old_title, actor, note)
     VALUES ('undo', ?, ?, ?, ?, ?, ?, ?)`).run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title,
@@ -214,6 +299,7 @@ function swapOptions(ticketId, all = false) {
   const t = getTicket(int(ticketId, 'Los'));
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status !== 'won') throw new AppError('Tauschen geht nur bei einem Gewinn, der noch nicht übergeben wurde', 409);
+  if (isSecret(t)) throw new AppError('Dieser Hauptpreis ist bis zum Forum geheim', 409);
   const rows = db.prepare(`
     SELECT p.id, p.title, p.tag, p.location, p.image, p.sponsor_name, k.name AS category_name, k.rank,
       ${FREE_UNITS_SQL} AS free
@@ -231,6 +317,7 @@ function swapPrize(ticketId, newPrizeId, station = null) {
     const t = getTicket(ticketId);
     if (!t) throw new AppError('Los nicht gefunden', 404);
     if (t.status !== 'won') throw new AppError('Tauschen geht nur bei einem Gewinn, der noch nicht übergeben wurde', 409);
+  if (isSecret(t)) throw new AppError('Dieser Hauptpreis ist bis zum Forum geheim', 409);
     if (t.prize_id === newPrizeId) throw new AppError('Das ist derselbe Preis');
     const np = db.prepare(`SELECT p.*, ${FREE_UNITS_SQL} AS free FROM prizes p WHERE p.id = ?`).get(newPrizeId);
     if (!np) throw new AppError('Ersatzpreis nicht gefunden', 404);
@@ -486,9 +573,10 @@ function stats() {
   const units = categories.reduce((s, c) => s + c.units, 0);
   const hourly = db.prepare(`SELECT strftime('%H', ts, 'localtime') AS hour, COUNT(*) n FROM event_log
     WHERE type IN ('redeem_win','redeem_blank') AND ts >= datetime('now','-24 hours') GROUP BY hour ORDER BY hour`).all();
-  const recent = db.prepare(`SELECT l.id, l.ts, l.type, l.role, c.name color_name, c.hex color_hex, t.number, p.title prize_title
+  const recent = db.prepare(`SELECT l.id, l.ts, l.type, l.role, c.name color_name, c.hex color_hex, t.number,
+      CASE WHEN l.prize_id IS NOT NULL AND t.status <> 'issued' AND t.revealed_at IS NULL AND (k.requires_check = 1 OR k.show_on_display = 1) AND ${forumMode() ? 1 : 0} THEN 'Hauptpreis' ELSE p.title END prize_title
     FROM event_log l LEFT JOIN tickets t ON t.id = l.ticket_id LEFT JOIN colors c ON c.id = t.color_id
-    LEFT JOIN prizes p ON p.id = l.prize_id
+    LEFT JOIN prizes p ON p.id = l.prize_id LEFT JOIN categories k ON k.id = p.category_id
     WHERE l.type IN ('redeem_win','redeem_blank','redeem_repeat','issue','undo') ORDER BY l.id DESC LIMIT 25`).all();
   return {
     tickets: { ...t, redeemed },
@@ -574,7 +662,10 @@ function setRush({ enabled, text }) {
 }
 
 function publicWin(t) {
+  const secret = isSecret(t);
+  t = mask(t);
   return {
+    secret,
     ticket: { color: t.color_name, hex: t.color_hex, number: t.number },
     prize: { title: t.prize_title, description: t.prize_description, image: t.prize_image, sponsor: t.sponsor_name, sponsorLogo: t.sponsor_logo, category: t.category_name },
     at: t.redeemed_at,
@@ -584,7 +675,7 @@ function publicWin(t) {
 function displayState() {
   const prizes = db.prepare(`
     SELECT p.id, p.title, p.description, p.image, p.sponsor_name, p.sponsor_logo, p.quantity, p.missing_count, k.name AS category,
-      COALESCE((SELECT COUNT(*) FROM tickets t WHERE t.prize_id = p.id AND t.status IN ('won','issued')), 0) AS won
+      COALESCE((SELECT COUNT(*) FROM tickets t WHERE t.prize_id = p.id AND t.status IN ('won','issued') AND NOT ${secretSql()}), 0) AS won
     FROM prizes p JOIN categories k ON k.id = p.category_id
     WHERE k.show_on_display = 1 ORDER BY k.rank, p.title COLLATE NOCASE`).all()
     .map((p) => ({ ...p, remaining: Math.max(0, p.quantity - p.missing_count - p.won) }));
@@ -593,7 +684,7 @@ function displayState() {
   const sponsors = db.prepare("SELECT DISTINCT sponsor_name AS name, sponsor_logo AS logo FROM prizes WHERE sponsor_name <> '' ORDER BY sponsor_name COLLATE NOCASE").all();
   return {
     eventName: getSetting('event_name', 'Tombola'),
-    prizes, lastWins, sponsors,
+    prizes, lastWins, sponsors, forum: forumMode(),
     counts: topCounts(), rush: rushState(), beamer: beamerState(), packages: getPackages(),
     wheel: {
       blanksPerSpin: Number(getSetting('wheel_blanks_per_spin', 10)),
@@ -634,7 +725,7 @@ function resetTestRun() {
       } catch { /* kaputter Eintrag: überspringen */ }
     }
     const r = db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
-      issued_station = NULL, approved_at = NULL, approved_by = NULL`).run();
+      issued_station = NULL, approved_at = NULL, approved_by = NULL, winner_name = NULL, winner_class = NULL, revealed_at = NULL`).run();
     db.prepare('UPDATE prizes SET missing_count = 0').run();
     db.prepare('DELETE FROM audit_logs').run();
     db.prepare('DELETE FROM event_log').run();
@@ -665,6 +756,7 @@ function wipeAll() {
 }
 
 module.exports = {
+  mask, forumMode, setWinner, forumState, forumReveal, forumHand, setForumMode, clearWinners,
   getPackages, beamerState, setBeamer, beamerPromoNow,
   AppError, listColors, createColor, updateColor, deleteColor,
   bulkGenerate, deleteTicketRange, searchTickets, getTicket,

@@ -156,6 +156,14 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    version: 6,
+    name: 'Hauptpreise im Forum: Name und Klasse am Los',
+    up(db) {
+      const has = (c) => db.prepare('PRAGMA table_info(tickets)').all().some((x) => x.name === c);
+      for (const c of ['winner_name', 'winner_class', 'revealed_at']) if (!has(c)) db.exec(`ALTER TABLE tickets ADD COLUMN ${c} TEXT`);
+    },
+  },
 ];
 
 function migrate(db, dataDir) {

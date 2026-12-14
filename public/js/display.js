@@ -31,7 +31,7 @@ function renderState(s) {
   renderRecent(s.lastWins || []);
 
   const available = s.prizes.filter((p) => p.remaining > 0);
-  $('#potCount').textContent = available.reduce((n, p) => n + p.remaining, 0) || '';
+  $('#potCount').textContent = s.forum ? '' : available.reduce((n, p) => n + p.remaining, 0) || '';
   const sorted = [...available, ...s.prizes.filter((p) => p.remaining <= 0)];
   $('#prizes').innerHTML = sorted.length ? sorted.map((p, i) => `
     <article class="pcard ${p.remaining <= 0 ? 'is-gone' : ''}" data-id="${p.id}" style="--i:${i}">
@@ -74,7 +74,7 @@ function renderSpot(keep = false) {
   el.innerHTML = `
     <div class="spot__visual">${visual(p, 'spot__img')}</div>
     <div class="spot__text">
-      <p class="spot__kicker">${gone ? 'Alle Hauptpreise sind vergeben' : 'Hauptpreis · noch im Lostopf'}</p>
+      <p class="spot__kicker">${gone ? 'Alle Hauptpreise sind vergeben' : lastState.forum ? 'Hauptpreis · wird im Forum vorgelesen' : 'Hauptpreis · noch im Lostopf'}</p>
       <h2 class="spot__title">${esc(p.title)}</h2>
       ${p.description ? `<p class="spot__desc">${esc(p.description)}</p>` : ''}
       ${sponsorHtml(p, 'spot__sponsor')}
@@ -131,7 +131,7 @@ function autoScroll() {
 }
 
 function renderTicker(s) {
-  const wins = s.lastWins.map((w) => `<span><i class="sw" style="background:${esc(w.ticket.hex)}"></i>${esc(w.ticket.color)} <b>${w.ticket.number}</b> gewinnt ${esc(w.prize.title)}</span>`);
+  const wins = s.lastWins.map((w) => `<span><i class="sw" style="background:${esc(w.ticket.hex)}"></i>${esc(w.ticket.color)} <b>${w.ticket.number}</b> gewinnt ${w.secret ? 'einen Hauptpreis' : esc(w.prize.title)}</span>`);
   const sponsors = s.sponsors.length ? [`<span><span class="sep">★</span> Danke an unsere Sponsoren: ${s.sponsors.map((x) => esc(x.name)).join(' · ')}</span>`] : [];
   const items = [...wins, ...sponsors];
   if (!items.length) items.push('<span>Viel Glück! Lose gibt es am Stand <span class="sep">★</span></span>');
@@ -183,7 +183,7 @@ function renderKeep() {
   el.hidden = !p;
   if (!p || el.dataset.key === `${p.id}-${gone}`) return;
   el.dataset.key = `${p.id}-${gone}`;
-  el.innerHTML = `${visual(p, 'keep__img')}<div class="keep__txt"><p>${gone ? 'Hauptpreis, schon gewonnen' : 'Hauptpreis, noch im Lostopf'}</p><b>${esc(p.title)}</b></div>`;
+  el.innerHTML = `${visual(p, 'keep__img')}<div class="keep__txt"><p>${gone ? 'Hauptpreis, schon gewonnen' : lastState.forum ? 'Hauptpreis, wird im Forum vorgelesen' : 'Hauptpreis, noch im Lostopf'}</p><b>${esc(p.title)}</b></div>`;
 }
 function fillNag() {
   const el = $('#nag');
@@ -255,13 +255,13 @@ function next() {
   el.innerHTML = `
     <div class="win__burst"></div><div class="win__flash"></div>
     <div class="win__stage">
-      <p class="win__label">Hauptgewinn für</p>
+      <p class="win__label">${w.reveal ? 'Aufgelöst im Forum' : 'Hauptgewinn für'}</p>
       <div class="win__ticket"><span class="win__band"></span><span class="win__tcolor">${esc(w.ticket.color)}</span><span class="win__tnum">${w.ticket.number}</span></div>
       <div class="win__prize">
         ${w.prize.image ? `<img src="/uploads/${esc(w.prize.image)}" alt="">` : ''}
         <div>
           <p class="win__cat">${esc(w.prize.category)}</p>
-          <h2 class="win__title">${esc(w.prize.title)}</h2>
+          <h2 class="win__title">${w.secret ? 'Welcher? Das erfährst du im Forum!' : esc(w.prize.title)}</h2>
           ${w.prize.sponsor ? `<p class="win__sponsor">${w.prize.sponsorLogo ? `<img src="/uploads/${esc(w.prize.sponsorLogo)}" alt="">` : ''}gesponsert von ${esc(w.prize.sponsor)}</p>` : ''}
         </div>
       </div>

@@ -94,7 +94,7 @@ td:first-child { font-weight: 700; width: 46mm; }
   <table style="margin-top:2mm">
     <tr><th>Anzeige</th><th>Was du tust</th></tr>
     <tr><td>Gewinn!</td><td>Preis holen, Preis-Tag vergleichen, übergeben, <span class="k">Preis übergeben (Abhaken)</span>. Oder <span class="k">Später abholen</span>.</td></tr>
-    <tr><td>HAUPTPREIS!</td><td>Standleitung rufen. Sie gibt den Preis mit der Admin-PIN frei.</td></tr>
+    <tr><td>HAUPTPREIS!</td><td>Preis <b>nicht</b> ausgeben. <span class="k">Name und Klasse eintragen</span>, Los zurückgeben. Welcher Preis es ist, wird erst im Forum vorgelesen.</td></tr>
     <tr><td>Leider eine Niete.</td><td><span class="k">Weiter</span>. Bei „Trostpreis fällig!“ einen Trostpreis geben.</td></tr>
     <tr><td>Schon eingelöst!</td><td>Bei „noch nicht abgeholt“: <span class="k">Jetzt ausgeben</span>. Sonst gibt es nichts mehr, Uhrzeit vorlesen.</td></tr>
     <tr><td>Los unbekannt</td><td>Farbe und Nummer vergleichen und neu eingeben.</td></tr>
@@ -145,8 +145,15 @@ td:first-child { font-weight: 700; width: 46mm; }
       </ol>
       <div class="note"><p>Bleib den ganzen Tag beim selben Handy und demselben Browser. Die Kasse gehört zu diesem Gerät.</p></div>
     </div>
-    <img src="img/kasse.jpg" alt="Kassensturz am Handy">
+    <img style="height:65mm;object-fit:cover;object-position:bottom" src="img/kasse.jpg" alt="Kassensturz am Handy">
   </div>
+  <h2>Hauptpreise im Forum vorlesen</h2>
+  <ol>
+    <li>Im Admin <span class="k">Hauptpreise im Forum</span> öffnen, <b>nie</b> auf den Beamer spiegeln.</li>
+    <li>Name, Klasse und Preis vorlesen, dann <span class="k">Auf dem Beamer zeigen</span>.</li>
+    <li>Los vergleichen, <span class="k">Los geprüft, Preis übergeben</span>, dann <span class="k">Nächster</span>.</li>
+  </ol>
+  <p>Als Reserve vorher <span class="k">Liste drucken</span>. Danach unter „Einstellungen“ alle Namen löschen.</p>
 </section>
 
 <section class="page" id="admin">
@@ -216,7 +223,7 @@ td:first-child { font-weight: 700; width: 46mm; }
     <li><b>Update:</b> Einstellungen, Update. Dauert 1 bis 2 Minuten, die App ist kurz weg. Nie während des Festes.</li>
   </ul>
   <h2>Windows-App „Tombola“</h2>
-  <p>Gleiche Tombola, gleiche Daten, nur ohne Browser. <b>Strg + 1 bis 5</b>: Admin, Ausgabe, Verkauf, Losraum, Status. <b>Strg + B</b>: Beamer, bei zwei Bildschirmen auf dem zweiten. <b>F11</b>: Vollbild, <b>Esc</b> beendet es am Beamer. <b>Alt</b> zeigt das Menü, dort steht unter „Tombola“ auch die Server-Adresse.</p>
+  <p>Gleiche Tombola, gleiche Daten, nur ohne Browser. <b>Strg + 1 bis 6</b>: Admin, Ausgabe, Verkauf, Losraum, Status, Forum. <b>Strg + B</b>: Beamer, bei zwei Bildschirmen auf dem zweiten. <b>F11</b>: Vollbild, <b>Esc</b> beendet es am Beamer. <b>Alt</b> zeigt das Menü, dort steht unter „Tombola“ auch die Server-Adresse.</p>
 </section>
 
 <section class="page" id="hilfe">
@@ -237,7 +244,7 @@ td:first-child { font-weight: 700; width: 46mm; }
         <li>Kassen-Nummern gewählt, Wechselgeld eingetragen</li>
         <li>Beamer mit Ton und Losraum-Bildschirm laufen</li>
         <li>Geräte-Monitor ist überall grün</li>
-        <li>Standleitung ist für Hauptpreise erreichbar</li>
+        <li>Ausgabe weiß: Hauptpreise bleiben hier, nur Name und Klasse</li>
       </ul>
     </div>
     <div>
@@ -249,7 +256,7 @@ td:first-child { font-weight: 700; width: 46mm; }
       </ul>
       <h2>Nach dem Fest</h2>
       <ul class="check">
-        <li>Letzte Abholungen durchsagen</li>
+        <li>Letzte Abholungen durchsagen, fehlende Namen nachtragen</li>
         <li>Kassen zählen, im Admin unter „Verkauf“ vergleichen</li>
         <li>Abschlussbericht (PDF) und DB-Backup sichern</li>
         <li>Auf allen Geräten abmelden</li>

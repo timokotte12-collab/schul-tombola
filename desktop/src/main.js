@@ -122,7 +122,7 @@ function createWindow() {
   win.webContents.on('did-navigate', (_e, url) => {
     if (!isOwnOrigin(url)) return;
     const p = new URL(url).pathname;
-    if (['/admin', '/stand', '/verkauf', '/losraum', '/status'].includes(p)) writeConfig({ lastPath: p });
+    if (['/admin', '/stand', '/verkauf', '/losraum', '/status', '/forum'].includes(p)) writeConfig({ lastPath: p });
   });
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
@@ -185,6 +185,7 @@ function buildMenu() {
         area('Los-Verkauf', '/verkauf', 'Ctrl+3'),
         area('Losraum', '/losraum', 'Ctrl+4'),
         area('Server-Status', '/status', 'Ctrl+5'),
+        area('Hauptpreise im Forum', '/forum', 'Ctrl+6'),
         { type: 'separator' },
         { label: 'Beamer öffnen', accelerator: 'Ctrl+B', click: openBeamer },
         { type: 'separator' },

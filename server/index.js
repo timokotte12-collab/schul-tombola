@@ -81,6 +81,8 @@ app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
 app.get('/stand', auth.requirePage('stand'), page('stand.html'));
 app.get('/losraum', auth.requirePage('stand'), page('losraum.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
+app.get('/forum', auth.requirePage('admin'), page('forum.html'));
+app.get('/forum/print', auth.requirePage('admin'), (req, res) => res.set('Cache-Control', 'no-store').type('html').send(X.forumListHtml()));
 app.get('/status', auth.requirePage('admin'), page('status.html'));
 app.get('/admin/report', auth.requirePage('admin'), (req, res) => res.type('html').send(X.reportHtml()));
 // Team-Zugänge drucken: ?kind=list (Übersicht) | slips (Ausschneide-Zettel)
@@ -150,7 +152,7 @@ const standSettings = () => ({
 stand.get('/settings', wrap(standSettings));
 stand.get('/colors', wrap(() => T.listColors()));
 stand.get('/stats', wrap(() => T.stats()));
-stand.get('/pickups', wrap(() => T.pendingPickups()));
+stand.get('/pickups', wrap(() => T.pendingPickups().map(T.mask)));
 stand.get('/cash', wrap((req) => E.cashState(req.query.device)));
 stand.put('/cash', wrap((req) => E.saveCash(req.body)));
 stand.get('/overview', wrap(() => { const s = E.salesSummary(); return { sales: { sales: s.sales, tickets: s.tickets, amount_cents: s.amount_cents }, spins: E.wheelStats().spins }; }));
@@ -169,9 +171,10 @@ stand.post('/wheel/spin', wrap((req) => { const r = E.spin(station(req), req.bod
 stand.get('/sales/config', wrap((req) => ({ packages: E.getPackages(), mine: E.deviceTotal(req.query.device) })));
 stand.post('/sales', wrap((req) => { const s = E.createSale(req.body); return { sale: s, mine: E.deviceTotal(req.body.deviceId) }; }));
 stand.post('/sales/:id/void', wrap((req) => { E.voidSale(id(req), req.body?.deviceId, req.role); return { ok: true, mine: E.deviceTotal(req.body?.deviceId) }; }));
-stand.post('/redeem', wrap((req) => T.redeem(req.body, req.role, station(req))));
+stand.post('/redeem', wrap((req) => { const r = T.redeem(req.body, req.role, station(req)); return r.ticket ? { ...r, ticket: T.mask(r.ticket) } : r; }));
+stand.put('/tickets/:id/winner', wrap((req) => T.mask(T.setWinner(id(req), req.body, req.role, station(req)))));
 stand.post('/tickets/:id/issue', wrap((req) => T.issue(id(req), req.role, station(req))));
-stand.post('/tickets/:id/approve', wrap((req) => { adminPin(req); return T.approve(id(req), req.role, station(req)); }));
+stand.post('/tickets/:id/approve', wrap((req) => { adminPin(req); return T.mask(T.approve(id(req), req.role, station(req))); }));
 stand.post('/tickets/:id/swap-options', wrap((req) => { adminPin(req); return T.swapOptions(id(req), !!req.body.all); }));
 stand.post('/tickets/:id/swap', wrap((req) => { adminPin(req); return T.swapPrize(id(req), req.body.newPrizeId, station(req)); }));
 stand.post('/tickets/:id/undo', wrap((req) => {
@@ -181,7 +184,7 @@ stand.post('/tickets/:id/undo', wrap((req) => {
       throw new T.AppError('Rücknahme nach 10 Minuten nur noch im Admin-Bereich möglich', 403);
     }
   }
-  return T.undo(id(req), req.role, station(req));
+  return T.mask(T.undo(id(req), req.role, station(req)));
 }));
 app.use('/api', stand);
 
@@ -290,6 +293,13 @@ admin.put('/pins/:role', wrap((req) => {
   log('admin_pin_change', { role: 'admin', details: { target: req.params.role } });
   return { ok: true };
 }));
+
+// Hauptpreise im Forum
+admin.get('/forum', wrap(() => T.forumState()));
+admin.put('/forum', wrap((req) => T.setForumMode(Boolean(req.body?.enabled))));
+admin.post('/forum/clear-names', wrap(() => T.clearWinners()));
+admin.post('/forum/:id/reveal', wrap((req) => T.forumReveal(id(req), req.body)));
+admin.post('/forum/:id/hand', wrap((req) => T.forumHand(id(req), req.body?.handed !== false)));
 
 // Update-Knopf
 admin.get('/update', async (req, res, next) => { try { res.json(await updater.info()); } catch (e) { next(e); } });

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1F3B31">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <title>Hauptpreise im Forum · Tombola</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/forum.css">
+</head>
+<body class="fo">
+  <header class="fo-head">
+    <a class="btn btn--sm" href="/admin">← Admin</a>
+    <h1>Hauptpreise im Forum</h1>
+    <a class="btn btn--sm" href="/forum/print" target="_blank" rel="noopener">Liste drucken</a>
+  </header>
+  <main class="fo-main">
+    <p class="fo-off" id="off" hidden>Die Geheimhaltung ist aus. Hauptpreise werden am Stand sofort gezeigt und ausgegeben.</p>
+    <section class="fo-card" id="card" aria-live="polite"></section>
+    <section class="fo-side">
+      <h2>Reihenfolge <span id="progress"></span></h2>
+      <ol class="fo-list" id="list"></ol>
+      <div id="openBox" hidden>
+        <h2>Noch nicht eingelöst</h2>
+        <p class="muted">Diese Lose gewinnen einen Hauptpreis, wurden aber nie geprüft. Frag im Forum, wer sie hat, und prüfe sie dann an der Ausgabe.</p>
+        <ul class="fo-open" id="open"></ul>
+      </div>
+      <details class="fo-set">
+        <summary>Einstellungen</summary>
+        <label class="check"><input type="checkbox" id="mode"> Hauptpreise bis zum Forum geheim halten</label>
+        <button class="btn btn--sm btn--danger" id="clear">Alle Namen und Klassen löschen</button>
+        <p class="muted">Lösche die Namen nach der Übergabe. In vorher gezogenen DB-Backups bleiben sie stehen.</p>
+      </details>
+    </section>
+  </main>
+  <script type="module" src="/js/forum.js"></script>
+</body>
+</html>

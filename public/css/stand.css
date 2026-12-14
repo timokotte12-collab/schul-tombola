@@ -472,3 +472,14 @@ html:has(.stand) { overscroll-behavior: none; }
 .batch-list li > b { font-family: var(--f-mono); }
 .batch-list small { color: var(--ink-2); font-weight: 700; }
 .sheet__card h3 { margin: 10px 0 4px; font-size: 1.05rem; }
+
+/* Hauptpreis fürs Forum */
+.secret-say { font-size: clamp(1.15rem, 2vw, 1.5rem); line-height: 1.35; max-width: 34ch; margin: 6px 0 16px; }
+.secret-ok { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 6px 0 12px; border-radius: var(--r-lg); background: var(--paper-3); color: var(--ink); }
+.secret-ok svg { width: 34px; height: 34px; flex: none; color: var(--ok); }
+.secret-ok strong { display: block; font-size: 1.4rem; line-height: 1.15; overflow-wrap: anywhere; }
+.winner-form { display: grid; gap: 14px; }
+.winner-form h2, .winner-form p { margin: 0; }
+.winner-form .input { font-size: 1.4rem; min-height: 60px; }
+.batch-list li > small { max-width: 24ch; text-align: right; overflow-wrap: anywhere; }
+.batch-list li:has(> small:last-child) > span:not(.dot) { min-width: 0; }
