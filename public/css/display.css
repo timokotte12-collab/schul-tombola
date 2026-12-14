@@ -191,7 +191,7 @@
   border-block: .3vw solid var(--gold); padding: .7vw 0; animation: rush-in .6s var(--ease-spring), rush-glow 1.6s ease-in-out infinite;
 }
 .rush[hidden] { display: none; }
-.rush__track { display: inline-flex; gap: 2vw; padding-left: 2vw; animation: rush-run 22s linear infinite; }
+.rush__track { display: inline-flex; gap: 2vw; padding-left: 2vw; animation: rush-run var(--rdur, 50s) linear infinite; }
 .rush__track span { font-size: clamp(1.2rem, 2.6vw, 3.4rem); font-weight: 800; font-stretch: 78%; text-transform: uppercase; }
 .rush .sep { color: var(--gold); }
 @keyframes rush-run { to { transform: translateX(-50%); } }

@@ -117,6 +117,8 @@ function renderRush(r) {
   const t = $('#rushText');
   const html = Array.from({ length: 4 }, () => `<span>${esc(r.text)}</span>`).join('<span class="sep">✦</span>');
   if (t.dataset.html !== html) { t.dataset.html = html; t.innerHTML = html + '<span class="sep">✦</span>' + html; }
+  // Gleiches, ruhiges Tempo für kurze und lange Texte: 6 % der Bildschirmbreite pro Sekunde
+  t.style.setProperty('--rdur', `${Math.max(30, Math.round(t.scrollWidth / 2 / (innerWidth * 0.06)))}s`);
 }
 
 // Bei zu vielen Hauptpreisen die Leiste langsam hin und her fahren
