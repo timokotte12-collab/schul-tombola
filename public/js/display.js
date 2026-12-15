@@ -251,27 +251,33 @@ function next() {
   showing = true;
   const el = $('#win');
   el.classList.remove('is-out');
+  el.classList.toggle('is-reveal', Boolean(w.reveal));
   el.style.setProperty('--c', w.ticket.hex);
   el.innerHTML = `
     <div class="win__burst"></div><div class="win__flash"></div>
     <div class="win__stage">
-      <p class="win__label">${w.reveal ? 'Aufgelöst in der Turnhalle' : 'Hauptgewinn für'}</p>
+      <p class="win__label">${w.reveal ? 'Und der Hauptpreis für' : 'Hauptgewinn für'}</p>
       <div class="win__ticket"><span class="win__band"></span><span class="win__tcolor">${esc(w.ticket.color)}</span><span class="win__tnum">${w.ticket.number}</span></div>
-      <div class="win__prize">
-        ${w.prize.image ? `<img src="/uploads/${esc(w.prize.image)}" alt="">` : ''}
-        <div>
-          <p class="win__cat">${esc(w.prize.category)}</p>
-          <h2 class="win__title">${w.secret ? 'Welcher? Das erfährst du in der Turnhalle!' : esc(w.prize.title)}</h2>
-          ${w.prize.sponsor ? `<p class="win__sponsor">${w.prize.sponsorLogo ? `<img src="/uploads/${esc(w.prize.sponsorLogo)}" alt="">` : ''}gesponsert von ${esc(w.prize.sponsor)}</p>` : ''}
-        </div>
-      </div>
+      ${w.reveal ? '<div class="win__wait"><span></span><span></span><span></span></div>' : prizeHtml(w)}
     </div>`;
   el.hidden = false;
-  sound.play('main');
+  // Auflösung in der Turnhalle: erst 3 s Trommelwirbel, dann Preis mit Blitz und Konfetti
+  const suspense = w.reveal ? REVEAL_WAIT : 0;
+  if (w.reveal) {
+    el.classList.add('is-suspense');
+    playBoard({ name: 'drumroll' });
+    setTimeout(() => {
+      el.classList.remove('is-suspense');
+      el.querySelector('.win__wait').outerHTML = prizeHtml(w);
+      el.insertAdjacentHTML('afterbegin', '<div class="win__flash"></div>');
+    }, suspense);
+  }
+  setTimeout(() => sound.play('main'), suspense);
   const cols = [w.ticket.hex, '#FFC531', '#F6F0E2'];
-  setTimeout(() => confetti({ colors: cols, count: 260, spread: 1.5, origin: { x: 0.5, y: 0.55 } }), 900);
-  setTimeout(() => confetti({ colors: cols, count: 160, origin: { x: 0.12, y: 0.9 } }), 1800);
-  setTimeout(() => confetti({ colors: cols, count: 160, origin: { x: 0.88, y: 0.9 } }), 2300);
+  const at = (ms) => suspense + (w.reveal ? ms - 800 : ms);
+  setTimeout(() => confetti({ colors: cols, count: 260, spread: 1.5, origin: { x: 0.5, y: 0.55 } }), at(900));
+  setTimeout(() => confetti({ colors: cols, count: 160, origin: { x: 0.12, y: 0.9 } }), at(1800));
+  setTimeout(() => confetti({ colors: cols, count: 160, origin: { x: 0.88, y: 0.9 } }), at(2300));
   setTimeout(() => {
     el.classList.add('is-out');
     setTimeout(() => {
@@ -279,7 +285,18 @@ function next() {
       if (lastState) renderState(lastState);
       next();
     }, 700);
-  }, WIN_DURATION);
+  }, WIN_DURATION + suspense);
+}
+const REVEAL_WAIT = 3200;
+function prizeHtml(w) {
+  return `<div class="win__prize">
+        ${w.prize.image ? `<img src="/uploads/${esc(w.prize.image)}" alt="">` : ''}
+        <div>
+          <p class="win__cat">${esc(w.prize.category)}</p>
+          <h2 class="win__title">${w.secret ? 'Welcher? Das erfährst du in der Turnhalle!' : esc(w.prize.title)}</h2>
+          ${w.prize.sponsor ? `<p class="win__sponsor">${w.prize.sponsorLogo ? `<img src="/uploads/${esc(w.prize.sponsorLogo)}" alt="">` : ''}gesponsert von ${esc(w.prize.sponsor)}</p>` : ''}
+        </div>
+      </div>`;
 }
 
 // --- Start ------------------------------------------------------------------------------

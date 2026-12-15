@@ -37,3 +37,4 @@
 .fo-open li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line-2); }
 .fo-set summary { min-height: 44px; display: list-item; align-content: center; font-weight: 700; cursor: pointer; }
 .fo-set > :not(summary) { margin: 8px 0; }
+.fo-nocon { font-size: 1.05rem !important; font-weight: 600 !important; color: var(--ink-2); max-width: 46ch; }

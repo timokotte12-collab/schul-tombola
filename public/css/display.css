@@ -439,3 +439,13 @@
   .nag__wheel { width: min(50vw, 40vh); }
   .keep { text-align: left; }
 }
+
+/* Auflösung in der Turnhalle: Spannungsphase mit pulsierenden Punkten, danach kommt der Preis sofort */
+.win.is-suspense .win__burst { animation-play-state: paused; opacity: .25; }
+.win__wait { display: flex; gap: 2vw; height: 8vw; align-items: center; }
+.win__wait span { width: 3vw; height: 3vw; border-radius: 50%; background: var(--gold); animation: wait-pulse .9s ease-in-out infinite; }
+.win__wait span:nth-child(2) { animation-delay: .15s; } .win__wait span:nth-child(3) { animation-delay: .3s; }
+@keyframes wait-pulse { 0%, 100% { transform: scale(.6); opacity: .4; } 50% { transform: scale(1); opacity: 1; } }
+.win.is-reveal .win__prize { animation-delay: .1s; }
+.win.is-reveal .win__prize img { animation-delay: .2s; }
+@media (prefers-reduced-motion: reduce) { .win__wait span { animation: none; opacity: 1; } }

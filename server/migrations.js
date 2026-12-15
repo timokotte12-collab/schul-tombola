@@ -164,6 +164,15 @@ const MIGRATIONS = [
       for (const c of ['winner_name', 'winner_class', 'revealed_at']) if (!has(c)) db.exec(`ALTER TABLE tickets ADD COLUMN ${c} TEXT`);
     },
   },
+  {
+    version: 7,
+    name: 'Einwilligung zum Vorlesen des Namens',
+    up(db) {
+      if (!db.prepare('PRAGMA table_info(tickets)').all().some((x) => x.name === 'winner_consent')) {
+        db.exec('ALTER TABLE tickets ADD COLUMN winner_consent INTEGER NOT NULL DEFAULT 0');
+      }
+    },
+  },
 ];
 
 function migrate(db, dataDir) {

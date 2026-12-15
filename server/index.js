@@ -81,6 +81,7 @@ app.get('/admin/qr-sign', auth.requirePage('admin'), async (req, res, next) => {
 app.get('/stand', auth.requirePage('stand'), page('stand.html'));
 app.get('/losraum', auth.requirePage('stand'), page('losraum.html'));
 app.get('/admin', auth.requirePage('admin'), page('admin.html'));
+app.get('/slip', auth.requirePage('stand'), (req, res, next) => { try { res.set('Cache-Control', 'no-store').type('html').send(X.slipHtml(req.query.id)); } catch (e) { next(e); } });
 app.get('/forum', auth.requirePage('admin'), page('forum.html'));
 app.get('/forum/print', auth.requirePage('admin'), (req, res) => res.set('Cache-Control', 'no-store').type('html').send(X.forumListHtml()));
 app.get('/status', auth.requirePage('admin'), page('status.html'));

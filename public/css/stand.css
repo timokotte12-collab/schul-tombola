@@ -483,3 +483,6 @@ html:has(.stand) { overscroll-behavior: none; }
 .winner-form .input { font-size: 1.4rem; min-height: 60px; }
 .batch-list li > small { max-width: 24ch; text-align: right; overflow-wrap: anywhere; }
 .batch-list li:has(> small:last-child) > span:not(.dot) { min-width: 0; }
+
+.winner-form .consent { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: var(--bw) solid var(--line); border-radius: var(--r); cursor: pointer; }
+.winner-form .consent input { width: 26px; height: 26px; flex: none; margin: 2px 0 0; accent-color: var(--board); }

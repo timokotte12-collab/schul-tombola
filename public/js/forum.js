@@ -6,7 +6,7 @@ let current = null;            // Los-ID der Karte, die gerade vorgelesen wird
 let busy = false;
 
 const ticket = (t) => `<span class="fo-tk" style="--c:${esc(t.color_hex)};--on:${onColor(t.color_hex)}">${esc(t.color_name)} <b>${t.number}</b></span>`;
-const person = (t) => (t.winner_name ? `${esc(t.winner_name)}, ${esc(t.winner_class)}` : 'Name fehlt');
+const person = (t) => (t.winner_name ? `${esc(t.winner_name)}, ${esc(t.winner_class)}${t.winner_consent ? '' : ' · nur Los'}` : 'Name fehlt');
 const stateOf = (t) => (t.status === 'issued' ? 'übergeben' : t.revealed_at ? 'vorgelesen' : '');
 
 function render(d) {
@@ -37,7 +37,11 @@ function renderCard(edit = false) {
     ${edit ? `<form class="fo-edit" autocomplete="off">
         <label class="field"><span>Vor- und Nachname</span><input class="input" name="name" required minlength="2" maxlength="80" value="${esc(t.winner_name || '')}"></label>
         <label class="field"><span>Klasse</span><input class="input" name="klass" required maxlength="40" value="${esc(t.winner_class || '')}"></label>
+        <label class="check"><input type="checkbox" name="consent" ${t.winner_consent ? 'checked' : ''}> Name darf vorgelesen werden</label>
         <div class="fo-row"><button class="btn btn--primary">Speichern</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div></form>`
+    : t.winner_name && !t.winner_consent ? `<p class="fo-name">Los ${esc(t.color_name)} ${t.number}</p>
+       <p class="fo-class fo-nocon">Nur die Losnummer aufrufen. Der Name darf nicht vorgelesen werden: ${esc(t.winner_name)}, ${esc(t.winner_class)}</p>
+       <p class="fo-class"><button class="btn btn--sm btn--ghost" data-act="edit">Name ändern</button></p>`
     : `<p class="fo-name ${t.winner_name ? '' : 'is-missing'}">${t.winner_name ? esc(t.winner_name) : 'Kein Name eingetragen'}</p>
        <p class="fo-class">${t.winner_name ? esc(t.winner_class) : 'Frag nach der Los-Nummer'} <button class="btn btn--sm btn--ghost" data-act="edit">${t.winner_name ? 'Name ändern' : 'Name eintragen'}</button></p>`}
     <div class="fo-prize">
@@ -82,7 +86,7 @@ $('#card').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target.elements;
   try {
-    await api(`/api/tickets/${current}/winner`, { method: 'PUT', body: { name: f.name.value, klass: f.klass.value } });
+    await api(`/api/tickets/${current}/winner`, { method: 'PUT', body: { name: f.name.value, klass: f.klass.value, consent: f.consent.checked } });
     $('#card').innerHTML = ''; render(await api('/api/admin/forum'));
   } catch (ex) { toast(ex.message, 'error', 5000); }
 });

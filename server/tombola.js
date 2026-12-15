@@ -101,7 +101,7 @@ function deleteTicketRange({ colorId, from, to }) {
 const TICKET_SELECT = `
   SELECT t.id, t.number, t.status, t.prize_id, t.assign_mode, t.redeemed_at, t.issued_at,
          t.redeemed_station, t.issued_station, t.approved_at, t.approved_by,
-         t.winner_name, t.winner_class, t.revealed_at,
+         t.winner_name, t.winner_class, t.winner_consent, t.revealed_at,
          c.id AS color_id, c.name AS color_name, c.hex AS color_hex,
          p.title AS prize_title, p.description AS prize_description, p.location AS prize_location,
          p.image AS prize_image, p.sponsor_name, p.sponsor_logo, p.tag AS prize_tag, p.category_id,
@@ -147,7 +147,7 @@ function mask(t) {
     sponsor_name: '', sponsor_logo: null, prize_tag: '' };
 }
 
-function setWinner(ticketId, { name, klass } = {}, role, station = null) {
+function setWinner(ticketId, { name, klass, consent } = {}, role, station = null) {
   const t = getTicket(int(ticketId, 'Los'));
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (!isMain(t) || !['won', 'issued'].includes(t.status)) throw new AppError('Dieses Los hat keinen Hauptpreis gewonnen', 409);
@@ -155,7 +155,7 @@ function setWinner(ticketId, { name, klass } = {}, role, station = null) {
   name = clean(name); klass = clean(klass);
   if (name.length < 2 || name.length > 80) throw new AppError('Bitte Vor- und Nachnamen eintragen');
   if (!klass || klass.length > 40) throw new AppError('Bitte die Klasse eintragen (oder „Gast“)');
-  db.prepare('UPDATE tickets SET winner_name = ?, winner_class = ? WHERE id = ?').run(name, klass, t.id);
+  db.prepare('UPDATE tickets SET winner_name = ?, winner_class = ?, winner_consent = ? WHERE id = ?').run(name, klass, consent ? 1 : 0, t.id);
   log('winner_saved', { role, station, ticketId: t.id });   // Name absichtlich nicht ins Protokoll
   changed();
   return getTicket(t.id);
@@ -208,7 +208,7 @@ function setForumMode(on) {
   return forumState();
 }
 function clearWinners() {
-  const r = db.prepare('UPDATE tickets SET winner_name = NULL, winner_class = NULL WHERE winner_name IS NOT NULL OR winner_class IS NOT NULL').run();
+  const r = db.prepare('UPDATE tickets SET winner_name = NULL, winner_class = NULL, winner_consent = 0 WHERE winner_name IS NOT NULL OR winner_class IS NOT NULL').run();
   log('winners_cleared', { role: 'admin', details: { count: r.changes } });
   return forumState();
 }
@@ -280,7 +280,7 @@ function undo(ticketId, role, station = null) {
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status === 'open') throw new AppError('Los ist bereits offen', 409);
   db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
-    issued_station = NULL, approved_at = NULL, approved_by = NULL, winner_name = NULL, winner_class = NULL, revealed_at = NULL WHERE id = ?`).run(t.id);
+    issued_station = NULL, approved_at = NULL, approved_by = NULL, winner_name = NULL, winner_class = NULL, winner_consent = 0, revealed_at = NULL WHERE id = ?`).run(t.id);
   log('undo', { role, station, ticketId: t.id, prizeId: t.prize_id, details: { previous: t.status } });
   db.prepare(`INSERT INTO audit_logs (action, station, ticket_id, ticket_label, old_prize_id, old_title, actor, note)
     VALUES ('undo', ?, ?, ?, ?, ?, ?, ?)`).run(station, t.id, `${t.color_name} ${t.number}`, t.prize_id, t.prize_title,
@@ -725,7 +725,7 @@ function resetTestRun() {
       } catch { /* kaputter Eintrag: überspringen */ }
     }
     const r = db.prepare(`UPDATE tickets SET status = 'open', redeemed_at = NULL, issued_at = NULL, redeemed_station = NULL,
-      issued_station = NULL, approved_at = NULL, approved_by = NULL, winner_name = NULL, winner_class = NULL, revealed_at = NULL`).run();
+      issued_station = NULL, approved_at = NULL, approved_by = NULL, winner_name = NULL, winner_class = NULL, winner_consent = 0, revealed_at = NULL`).run();
     db.prepare('UPDATE prizes SET missing_count = 0').run();
     db.prepare('DELETE FROM audit_logs').run();
     db.prepare('DELETE FROM event_log').run();

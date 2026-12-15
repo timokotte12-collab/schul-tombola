@@ -58,3 +58,17 @@ table.wins tr { break-inside: avoid; }
 .wins tr.is-done td { color: #8a8274; }
 .wins tr.is-main td { background: #FFE0E5; }
 .wins .main { font-size: 7pt; color: #C8203A; letter-spacing: .06em; }
+
+/* Gewinner-Zettel für Hauptpreise: 2 × 4 pro A4, einzeln oben links */
+.wslips { display: grid; grid-template-columns: repeat(2, 1fr); width: 190mm; margin: 0 auto; }
+.wslips--one { grid-template-columns: 95mm; }
+.ws { height: 68mm; padding: 5mm 6mm; border: 1px dashed #7A7264; display: flex; flex-direction: column; gap: 2.2mm; break-inside: avoid; }
+.ws header { display: flex; justify-content: space-between; font-size: 7pt; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: #4A443A; }
+.ws h2 { margin: 0; font-size: 24pt; font-stretch: 78%; line-height: 1; }
+.ws__tk { display: flex; align-items: center; gap: 3mm; font: 800 17pt 'Ticket Mono', monospace; }
+.ws__tk i { width: 6mm; height: 9mm; border-radius: 1mm; border: 1px solid #16130E; }
+.ws__tk span { font: 700 9pt 'Bricolage', sans-serif; }
+.ws__tk:has(span) b, .ws__f b { flex: 1; border-bottom: 1px solid #16130E; min-height: 6mm; }
+.ws__f { display: flex; align-items: flex-end; gap: 3mm; font-size: 9pt; }
+.ws__f span { width: 13mm; } .ws__f b { font-size: 12pt; }
+.ws p { margin: auto 0 0; font-size: 9pt; line-height: 1.3; }

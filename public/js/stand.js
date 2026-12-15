@@ -290,11 +290,11 @@ function secretHtml(t) {
   const saved = Boolean(t.winner_name);
   return `<div class="res res--win res--main res--secret">
       <div class="res__head"><h2 class="res__title">Hauptpreis!</h2>${ticketChip(t)}</div>
-      ${saved ? `<div class="secret-ok">${icon.check}<div><strong>${esc(t.winner_name)}, ${esc(t.winner_class)}</strong><span>ist für die Turnhalle eingetragen.</span></div></div>
-        <p class="secret-say"><b>Gib das Los zurück.</b> Es ist der Nachweis und muss mit in die Turnhalle.</p>`
+      ${saved ? `<div class="secret-ok">${icon.check}<div><strong>${esc(t.winner_name)}, ${esc(t.winner_class)}</strong><span>${t.winner_consent ? 'Name wird in der Turnhalle vorgelesen.' : 'Name wird nicht vorgelesen, nur die Losnummer.'}</span></div></div>
+        <p class="secret-say"><b>Gib Los und Gewinner-Zettel mit.</b> Beides muss mit in die Turnhalle.</p>`
     : '<p class="secret-say">Welcher Hauptpreis es ist, wird erst <b>in der Turnhalle vorgelesen</b>. Trage jetzt Name und Klasse ein.</p>'}
       <div class="res__actions">
-        ${saved ? `<button class="btn btn--primary btn--xl" data-act="close">Fertig <kbd>⏎</kbd></button><button class="btn" data-act="winner">Name ändern</button>`
+        ${saved ? `<button class="btn btn--primary btn--xl" data-act="close">Fertig <kbd>⏎</kbd></button><a class="btn" href="/slip?id=${t.id}&print=1" target="_blank" rel="noopener">Zettel drucken</a><button class="btn" data-act="winner">Name ändern</button>`
     : '<button class="btn btn--primary btn--xl" data-act="winner">Name und Klasse eintragen</button>'}
         <button class="btn btn--ghost" data-act="undo">${icon.undo} Rückgängig</button>
       </div>
@@ -307,9 +307,10 @@ function askWinner(t) {
   return new Promise((resolve) => {
     let saved = null;
     openSheet(`<form class="winner-form" autocomplete="off">
-        <h2>Wer hat gewonnen?</h2><p class="muted">${esc(t.color_name)} ${t.number} · Der Name wird in der Turnhalle vorgelesen. Frag, ob das in Ordnung ist.</p>
+        <h2>Wer hat gewonnen?</h2><p class="muted">${esc(t.color_name)} ${t.number} · Frag, ob der Name vorgelesen werden darf.</p>
         <label class="field"><span>Vor- und Nachname</span><input class="input" name="name" maxlength="80" required minlength="2" autocapitalize="words" autocorrect="off" spellcheck="false" value="${esc(t.winner_name || '')}"></label>
         <label class="field"><span>Klasse</span><input class="input" name="klass" maxlength="40" required autocorrect="off" spellcheck="false" placeholder="z. B. 7b" value="${esc(t.winner_class || '')}"><small>Kein Schüler? „Gast“ eintragen, am besten mit Bezug: „Gast, Mutter von Tim 7b“.</small></label>
+        <label class="check consent"><input type="checkbox" name="consent" ${t.winner_consent ? 'checked' : ''}> <span><b>Name darf in der Turnhalle vorgelesen werden.</b> Ohne Haken wird nur die Losnummer aufgerufen.</span></label>
         <div class="sheet__actions"><button type="button" class="btn btn--ghost btn--xl" data-close>Abbrechen</button><button class="btn btn--primary btn--xl">Speichern</button></div>
       </form>`, (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
     state.modal.onClose = () => resolve(saved);
@@ -319,7 +320,7 @@ function askWinner(t) {
       e.preventDefault();
       const b = f.querySelector('.btn--primary'); if (b.disabled) return; b.disabled = true;
       try {
-        saved = await api(`/api/tickets/${t.id}/winner`, { method: 'PUT', body: { name: f.elements.name.value, klass: f.elements.klass.value } });
+        saved = await api(`/api/tickets/${t.id}/winner`, { method: 'PUT', body: { name: f.elements.name.value, klass: f.elements.klass.value, consent: f.elements.consent.checked } });
         sound.play('tap'); toast(`${saved.winner_name} ist für die Turnhalle eingetragen`); loadPickups(); closeSheet();
       } catch (ex) { b.disabled = false; sound.play('error'); toast(ex.message, 'error'); }
     });

@@ -225,8 +225,8 @@ function winListHtml() {
 // Vorlese-Liste fürs Forum (Papier-Reserve)
 function forumListHtml() {
   const f = T.forumState();
-  const row = (t, i) => `<tr><td class="ck"><span class="box">${t.status === 'issued' ? '✓' : ''}</span></td><td>${i + 1}</td><td><b>${esc(t.winner_name || '')}</b></td><td>${esc(t.winner_class || '')}</td><td class="mono">${esc(t.color_name)} ${t.number}</td><td>${esc(t.prize_title)}${t.sponsor_name ? `<br><small>von ${esc(t.sponsor_name)}</small>` : ''}</td><td class="mono">${esc(t.prize_tag || '')}</td><td>${esc(t.prize_location || '')}</td></tr>`;
-  const table = (rows) => `<table class="wins"><thead><tr><th class="ck">✓</th><th>#</th><th>Name</th><th>Klasse</th><th>Los</th><th>Hauptpreis</th><th>Tag</th><th>Lagerplatz</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`;
+  const row = (t, i) => `<tr><td class="ck"><span class="box">${t.status === 'issued' ? '✓' : ''}</span></td><td>${i + 1}</td><td><b>${esc(t.winner_name || '')}</b></td><td>${esc(t.winner_class || '')}</td><td>${t.winner_name ? (t.winner_consent ? 'Name' : '<b>nur Los</b>') : ''}</td><td class="mono">${esc(t.color_name)} ${t.number}</td><td>${esc(t.prize_title)}${t.sponsor_name ? `<br><small>von ${esc(t.sponsor_name)}</small>` : ''}</td><td class="mono">${esc(t.prize_tag || '')}</td><td>${esc(t.prize_location || '')}</td></tr>`;
+  const table = (rows) => `<table class="wins"><thead><tr><th class="ck">✓</th><th>#</th><th>Name</th><th>Klasse</th><th>Vorlesen</th><th>Los</th><th>Hauptpreis</th><th>Tag</th><th>Lagerplatz</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`;
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Hauptpreise in der Turnhalle – ${esc(f.eventName)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/team-print.css"></head><body class="tp tp--wins">
 <button id="printBtn" class="noprint">Drucken / Als PDF speichern</button>
@@ -238,4 +238,27 @@ function forumListHtml() {
 </main><script src="/js/report.js"></script></body></html>`;
 }
 
-module.exports = { forumListHtml, winListHtml, qrSignHtml, teamPrintHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };
+// Gewinner-Zettel: mit ?id= einer ausgefüllt (am iPad gedruckt), sonst 8 leere zum Vorab-Drucken. Nie mit Preis.
+function slipHtml(ticketId) {
+  const ev = getSetting('event_name', 'Tombola');
+  let list = Array(8).fill(null);
+  if (ticketId) {
+    const t = T.getTicket(Number(ticketId));
+    if (!t || !t.prize_id || !(t.requires_check || t.show_on_display)) throw new T.AppError('Dieses Los hat keinen Hauptpreis', 404);
+    list = [t];
+  }
+  const line = (label, v) => `<div class="ws__f"><span>${label}</span><b>${v ? esc(v) : ''}</b></div>`;
+  const one = (t) => `<article class="ws">
+    <header><span>${esc(ev)}</span><span>Gewinner-Zettel</span></header>
+    <h2>Hauptpreis!</h2>
+    <div class="ws__tk">${t ? `<i style="background:${esc(t.color_hex)}"></i><b>${esc(t.color_name)} ${t.number}</b>` : '<span>Los</span><b></b>'}</div>
+    ${line('Name', t?.winner_name)}${line('Klasse', t?.winner_class)}
+    <p><b>Bring diesen Zettel und dein Los in die Turnhalle.</b> Dort wird vorgelesen, welcher Hauptpreis es ist.</p>
+  </article>`;
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Gewinner-Zettel – ${esc(ev)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/team-print.css"></head><body class="tp">
+<button id="printBtn" class="noprint">Drucken</button>
+<main class="wslips${ticketId ? ' wslips--one' : ''}">${list.map(one).join('')}</main><script src="/js/report.js"></script></body></html>`;
+}
+
+module.exports = { slipHtml, forumListHtml, winListHtml, qrSignHtml, teamPrintHtml, ticketsCsv, prizesCsv, logCsv, salesCsv, reportHtml };
