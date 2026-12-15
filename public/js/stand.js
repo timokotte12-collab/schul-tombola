@@ -183,7 +183,7 @@ async function runBatch() {
     ${wins.length ? `<h3>Gewinne holen</h3><ul class="batch-list">${wins.map((o) => { const t = o.r.ticket; return `<li><span class="dot" style="background:${esc(t.color_hex)}"></span><b>${name(o)}</b><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${t.secret ? '' : t.requires_check ? ' <span class="chip chip--main">Hauptpreis: Freigabe nötig</span>' : ''}</span>${t.secret ? `<button class="btn btn--sm btn--gold" data-winner="${t.id}">Name eintragen</button>` : `<small>${esc(t.prize_location || 'kein Lagerplatz')}</small>`}</li>`; }).join('')}</ul>` : ''}
     ${rest.length ? `<h3>Hinweise</h3><ul class="batch-list">${rest.map((o) => `<li><b>${name(o)}</b><span>${o.error ? esc(o.error) : o.r.result === 'repeat' ? 'schon eingelöst' : o.r.result === 'not_found' ? 'gibt es nicht' : esc(o.r.result)}</span></li>`).join('')}</ul>` : ''}
     ${blanks.length ? `<p class="muted">Nieten: ${blanks.map(name).join(', ')}</p>` : ''}
-    <p class="muted">Gewinne stehen jetzt unter „Abholung offen“ und werden dort wie gewohnt abgehakt.${wins.some((o) => o.r.ticket.secret) ? ' Lose mit Hauptpreis zurückgeben: Sie müssen mit ins Forum.' : ''}</p>
+    <p class="muted">Gewinne stehen jetzt unter „Abholung offen“ und werden dort wie gewohnt abgehakt.${wins.some((o) => o.r.ticket.secret) ? ' Lose mit Hauptpreis zurückgeben: Sie müssen mit in die Turnhalle.' : ''}</p>
     <button class="btn btn--primary btn--xl" data-close style="width:100%">Fertig</button>`,
     (e) => {
       if (e.target.closest('[data-close]')) return closeSheet();
@@ -251,7 +251,7 @@ function showResult(r) {
 
   if (r.result === 'repeat') {
     const info = {
-      won: t.secret ? `<b>Hauptpreis.</b> Er bleibt hier und wird im Forum vorgelesen. ${t.winner_name ? `Eingetragen: <b>${esc(t.winner_name)}, ${esc(t.winner_class)}</b>` : '<b>Der Name fehlt noch.</b>'}` : `Gewinn <b>${esc(t.prize_title)}</b> wurde noch <b>nicht abgeholt</b>. Lagerplatz: ${esc(t.prize_location || '–')}`,
+      won: t.secret ? `<b>Hauptpreis.</b> Er bleibt hier und wird in der Turnhalle vorgelesen. ${t.winner_name ? `Eingetragen: <b>${esc(t.winner_name)}, ${esc(t.winner_class)}</b>` : '<b>Der Name fehlt noch.</b>'}` : `Gewinn <b>${esc(t.prize_title)}</b> wurde noch <b>nicht abgeholt</b>. Lagerplatz: ${esc(t.prize_location || '–')}`,
       issued: `Preis <b>${esc(t.prize_title)}</b> wurde um <b class="mono">${fmtTime(t.issued_at)}</b> ausgegeben.`,
       blank: 'Das Los war eine Niete.',
     }[t.status];
@@ -290,9 +290,9 @@ function secretHtml(t) {
   const saved = Boolean(t.winner_name);
   return `<div class="res res--win res--main res--secret">
       <div class="res__head"><h2 class="res__title">Hauptpreis!</h2>${ticketChip(t)}</div>
-      ${saved ? `<div class="secret-ok">${icon.check}<div><strong>${esc(t.winner_name)}, ${esc(t.winner_class)}</strong><span>ist für das Forum eingetragen.</span></div></div>
-        <p class="secret-say"><b>Gib das Los zurück.</b> Es ist der Nachweis und muss mit ins Forum.</p>`
-    : '<p class="secret-say">Welcher Hauptpreis es ist, wird erst <b>im Forum vorgelesen</b>. Trage jetzt Name und Klasse ein.</p>'}
+      ${saved ? `<div class="secret-ok">${icon.check}<div><strong>${esc(t.winner_name)}, ${esc(t.winner_class)}</strong><span>ist für die Turnhalle eingetragen.</span></div></div>
+        <p class="secret-say"><b>Gib das Los zurück.</b> Es ist der Nachweis und muss mit in die Turnhalle.</p>`
+    : '<p class="secret-say">Welcher Hauptpreis es ist, wird erst <b>in der Turnhalle vorgelesen</b>. Trage jetzt Name und Klasse ein.</p>'}
       <div class="res__actions">
         ${saved ? `<button class="btn btn--primary btn--xl" data-act="close">Fertig <kbd>⏎</kbd></button><button class="btn" data-act="winner">Name ändern</button>`
     : '<button class="btn btn--primary btn--xl" data-act="winner">Name und Klasse eintragen</button>'}
@@ -307,7 +307,7 @@ function askWinner(t) {
   return new Promise((resolve) => {
     let saved = null;
     openSheet(`<form class="winner-form" autocomplete="off">
-        <h2>Wer hat gewonnen?</h2><p class="muted">${esc(t.color_name)} ${t.number} · Der Name wird im Forum vorgelesen. Frag, ob das in Ordnung ist.</p>
+        <h2>Wer hat gewonnen?</h2><p class="muted">${esc(t.color_name)} ${t.number} · Der Name wird in der Turnhalle vorgelesen. Frag, ob das in Ordnung ist.</p>
         <label class="field"><span>Vor- und Nachname</span><input class="input" name="name" maxlength="80" required minlength="2" autocapitalize="words" autocorrect="off" spellcheck="false" value="${esc(t.winner_name || '')}"></label>
         <label class="field"><span>Klasse</span><input class="input" name="klass" maxlength="40" required autocorrect="off" spellcheck="false" placeholder="z. B. 7b" value="${esc(t.winner_class || '')}"><small>Kein Schüler? „Gast“ eintragen, am besten mit Bezug: „Gast, Mutter von Tim 7b“.</small></label>
         <div class="sheet__actions"><button type="button" class="btn btn--ghost btn--xl" data-close>Abbrechen</button><button class="btn btn--primary btn--xl">Speichern</button></div>
@@ -320,7 +320,7 @@ function askWinner(t) {
       const b = f.querySelector('.btn--primary'); if (b.disabled) return; b.disabled = true;
       try {
         saved = await api(`/api/tickets/${t.id}/winner`, { method: 'PUT', body: { name: f.elements.name.value, klass: f.elements.klass.value } });
-        sound.play('tap'); toast(`${saved.winner_name} ist fürs Forum eingetragen`); loadPickups(); closeSheet();
+        sound.play('tap'); toast(`${saved.winner_name} ist für die Turnhalle eingetragen`); loadPickups(); closeSheet();
       } catch (ex) { b.disabled = false; sound.play('error'); toast(ex.message, 'error'); }
     });
   });

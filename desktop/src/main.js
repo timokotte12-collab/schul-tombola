@@ -185,7 +185,7 @@ function buildMenu() {
         area('Los-Verkauf', '/verkauf', 'Ctrl+3'),
         area('Losraum', '/losraum', 'Ctrl+4'),
         area('Server-Status', '/status', 'Ctrl+5'),
-        area('Hauptpreise im Forum', '/forum', 'Ctrl+6'),
+        area('Hauptpreise in der Turnhalle', '/forum', 'Ctrl+6'),
         { type: 'separator' },
         { label: 'Beamer öffnen', accelerator: 'Ctrl+B', click: openBeamer },
         { type: 'separator' },

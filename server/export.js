@@ -227,14 +227,14 @@ function forumListHtml() {
   const f = T.forumState();
   const row = (t, i) => `<tr><td class="ck"><span class="box">${t.status === 'issued' ? '✓' : ''}</span></td><td>${i + 1}</td><td><b>${esc(t.winner_name || '')}</b></td><td>${esc(t.winner_class || '')}</td><td class="mono">${esc(t.color_name)} ${t.number}</td><td>${esc(t.prize_title)}${t.sponsor_name ? `<br><small>von ${esc(t.sponsor_name)}</small>` : ''}</td><td class="mono">${esc(t.prize_tag || '')}</td><td>${esc(t.prize_location || '')}</td></tr>`;
   const table = (rows) => `<table class="wins"><thead><tr><th class="ck">✓</th><th>#</th><th>Name</th><th>Klasse</th><th>Los</th><th>Hauptpreis</th><th>Tag</th><th>Lagerplatz</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`;
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Hauptpreise im Forum – ${esc(f.eventName)}</title>
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Hauptpreise in der Turnhalle – ${esc(f.eventName)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/team-print.css"></head><body class="tp tp--wins">
 <button id="printBtn" class="noprint">Drucken / Als PDF speichern</button>
 <main class="sheet">
-  <header class="sheet__head"><div><p class="kicker">${esc(f.eventName)} · Stand ${esc(dt(new Date().toISOString()))}</p><h1>Hauptpreise im Forum</h1>
+  <header class="sheet__head"><div><p class="kicker">${esc(f.eventName)} · Stand ${esc(dt(new Date().toISOString()))}</p><h1>Hauptpreise in der Turnhalle</h1>
   <p>Bis zum Vorlesen geheim halten. Die Liste enthält Namen: nach der Übergabe vernichten.</p></div></header>
   ${f.winners.length ? table(f.winners) : '<p class="tp__empty">Noch kein Hauptpreis gezogen.</p>'}
-  ${f.open.length ? `<h2>Noch nicht eingelöst</h2><p>Diese Lose gewinnen einen Hauptpreis, wurden aber nie geprüft. Im Forum fragen, wer sie hat.</p>${table(f.open)}` : ''}
+  ${f.open.length ? `<h2>Noch nicht eingelöst</h2><p>Diese Lose gewinnen einen Hauptpreis, wurden aber nie geprüft. In der Turnhalle fragen, wer sie hat.</p>${table(f.open)}` : ''}
 </main><script src="/js/report.js"></script></body></html>`;
 }
 

@@ -13,7 +13,7 @@ function render(s) {
     <li class="${p.remaining > 0 ? '' : 'is-gone'}">
       ${p.image ? `<img src="/uploads/${esc(p.image)}" alt="" loading="lazy">` : '<span class="ph">🎁</span>'}
       <span><b>${esc(p.title)}</b>${p.sponsor_name ? `<small>von ${esc(p.sponsor_name)}</small>` : ''}</span>
-      <em>${p.remaining > 0 ? (s.forum ? 'Verlesung im Forum' : p.remaining > 1 ? `${p.remaining}× drin` : 'noch drin') : 'gewonnen'}</em>
+      <em>${p.remaining > 0 ? (s.forum ? 'Verlesung in der Turnhalle' : p.remaining > 1 ? `${p.remaining}× drin` : 'noch drin') : 'gewonnen'}</em>
     </li>`).join('') || '<li class="empty">Die Hauptpreise werden gleich vorgestellt.</li>';
   $('#wins').innerHTML = (s.lastWins || []).slice(0, 5).map((w) => `
     <li><i style="background:${esc(w.ticket.hex)}"></i><b class="mono">${esc(w.ticket.color)} ${w.ticket.number}</b><span>${esc(w.prize.title)}</span></li>`).join('')

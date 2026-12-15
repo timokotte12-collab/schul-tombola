@@ -131,7 +131,7 @@ function searchTickets({ colorId, number, status, assigned, page = 1, perPage = 
 }
 
 // ============================================================================
-// Hauptpreise im Forum: Am Stand erfährt niemand, WELCHER Hauptpreis es ist.
+// Hauptpreise in der Turnhalle: Am Stand erfährt niemand, WELCHER Hauptpreis es ist.
 // Name + Klasse werden am Los gespeichert, verlesen wird später auf /forum (Admin).
 // ============================================================================
 const forumMode = () => getSetting('forum_mode', '1') === '1';
@@ -192,7 +192,7 @@ function forumReveal(ticketId, { revealed = true, beamer = false } = {}) {
 function forumHand(ticketId, handed) {
   const t = forumTicket(ticketId);
   if (handed && t.status === 'won') {
-    db.prepare("UPDATE tickets SET revealed_at = COALESCE(revealed_at, ?), approved_at = COALESCE(approved_at, ?), approved_by = COALESCE(approved_by, 'Forum') WHERE id = ?").run(now(), now(), t.id);
+    db.prepare("UPDATE tickets SET revealed_at = COALESCE(revealed_at, ?), approved_at = COALESCE(approved_at, ?), approved_by = COALESCE(approved_by, 'Turnhalle') WHERE id = ?").run(now(), now(), t.id);
     issue(t.id, 'admin');
   } else if (!handed && t.status === 'issued') {
     db.prepare("UPDATE tickets SET status = 'won', issued_at = NULL, issued_station = NULL WHERE id = ?").run(t.id);
@@ -251,7 +251,7 @@ function issue(ticketId, role, station = null) {
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status === 'issued') throw new AppError(`Preis wurde bereits ${fmtTime(t.issued_at)} ausgegeben`, 409);
   if (t.status !== 'won') throw new AppError('Dieses Los hat keinen offenen Gewinn', 409);
-  if (isSecret(t)) throw new AppError('Hauptpreise bleiben hier und werden im Forum übergeben', 409);
+  if (isSecret(t)) throw new AppError('Hauptpreise bleiben hier und werden in der Turnhalle übergeben', 409);
   // Vier-Augen-Check: Hauptpreise erst nach Freigabe durch die Standleitung
   if (t.requires_check && !t.approved_at) {
     const e = new AppError('HAUPTPREIS: erst von der Standleitung freigeben lassen', 423);
@@ -299,7 +299,7 @@ function swapOptions(ticketId, all = false) {
   const t = getTicket(int(ticketId, 'Los'));
   if (!t) throw new AppError('Los nicht gefunden', 404);
   if (t.status !== 'won') throw new AppError('Tauschen geht nur bei einem Gewinn, der noch nicht übergeben wurde', 409);
-  if (isSecret(t)) throw new AppError('Dieser Hauptpreis ist bis zum Forum geheim', 409);
+  if (isSecret(t)) throw new AppError('Dieser Hauptpreis ist bis zur Verlesung in der Turnhalle geheim', 409);
   const rows = db.prepare(`
     SELECT p.id, p.title, p.tag, p.location, p.image, p.sponsor_name, k.name AS category_name, k.rank,
       ${FREE_UNITS_SQL} AS free
@@ -317,7 +317,7 @@ function swapPrize(ticketId, newPrizeId, station = null) {
     const t = getTicket(ticketId);
     if (!t) throw new AppError('Los nicht gefunden', 404);
     if (t.status !== 'won') throw new AppError('Tauschen geht nur bei einem Gewinn, der noch nicht übergeben wurde', 409);
-  if (isSecret(t)) throw new AppError('Dieser Hauptpreis ist bis zum Forum geheim', 409);
+  if (isSecret(t)) throw new AppError('Dieser Hauptpreis ist bis zur Verlesung in der Turnhalle geheim', 409);
     if (t.prize_id === newPrizeId) throw new AppError('Das ist derselbe Preis');
     const np = db.prepare(`SELECT p.*, ${FREE_UNITS_SQL} AS free FROM prizes p WHERE p.id = ?`).get(newPrizeId);
     if (!np) throw new AppError('Ersatzpreis nicht gefunden', 404);

@@ -35,7 +35,7 @@ function renderQueue() {
 }
 
 async function loadPickups() {
-  const list = (await api('/api/pickups')).filter((t) => !t.secret);   // Hauptpreise bleiben bis zum Forum liegen
+  const list = (await api('/api/pickups')).filter((t) => !t.secret);   // Hauptpreise bleiben bis zur Verlesung in der Turnhalle liegen
   const ids = new Set(list.map((t) => t.id));
   const fresh = state.known ? list.filter((t) => !state.known.has(t.id)) : [];
   for (const t of list) t.isNew = fresh.some((f) => f.id === t.id);
