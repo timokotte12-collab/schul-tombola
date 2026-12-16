@@ -218,6 +218,22 @@ async function renderDashboard() {
         </form>
         ${s.rush.enabled ? `<p class="rush-preview">${esc(s.rush.text)}</p>` : ''}
       </section>
+      <section class="card announce-card" style="grid-column:1/-1">
+        <h2>Durchsage auf dem Beamer</h2><p class="muted">Großer Text mit Gong, verschwindet nach der eingestellten Zeit.</p>
+        <form class="row" id="announceForm">
+          <label class="field" style="flex:1"><span>Text</span><input class="input" name="text" maxlength="120" required list="announcePresets" placeholder="z. B. Letzte Lose! Verkauf endet in 10 Minuten"></label>
+          <label class="field" style="flex:0 0 110px"><span>Sekunden</span><input class="input" type="number" name="seconds" min="5" max="60" value="15"></label>
+          <button class="btn btn--gold">Jetzt zeigen</button>
+        </form>
+        <datalist id="announcePresets">
+          <option value="Letzte Lose! Der Verkauf endet in 10 Minuten.">
+          <option value="Bitte nicht abgeholte Gewinne jetzt am Stand abholen!">
+          <option value="Gleich geht es los: Alle in die Turnhalle!">
+          <option value="Hauptpreis-Gewinner: Los und Zettel mitbringen!">
+        </datalist>
+        <div class="row announce-quick">${['Letzte Lose! Der Verkauf endet in 10 Minuten.', 'Bitte nicht abgeholte Gewinne jetzt am Stand abholen!', 'Gleich geht es los: Alle in die Turnhalle!']
+    .map((t) => `<button type="button" class="btn btn--sm" data-announce="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      </section>
       <section class="card beamer-card" id="beamerCard" style="grid-column:1/-1"><h2>Beamer-Steuerung</h2><p class="muted">Lädt …</p></section>
       <section class="card" id="salesCard"><h2>Los-Verkauf</h2><p class="muted">Lädt …</p></section>
       <section class="card">
@@ -353,6 +369,13 @@ async function loadBeamerCard() {
         </div>
         <label class="field"><span>Text unter „Nieten = Glücksrad“</span><input class="input" name="text" maxlength="160" value="${esc(b.text)}"></label>
       </fieldset>
+      <fieldset><legend>Countdown oben auf dem Beamer</legend>
+        <label class="check"><input type="checkbox" name="cdOn" ${b.cdOn ? 'checked' : ''}> Countdown anzeigen</label>
+        <div class="row">
+          <label class="field"><span>Uhrzeit (heute)</span><input class="input" type="time" name="cdAt" value="${esc(b.cdAt || '')}"></label>
+          <label class="field" style="flex:1"><span>Text davor</span><input class="input" name="cdText" maxlength="80" value="${esc(b.cdText || '')}"></label>
+        </div>
+      </fieldset>
       <fieldset><legend>Sichtbare Bereiche</legend>
         ${BEAMER_PARTS.map(([k, l]) => `<label class="check"><input type="checkbox" name="show_${k}" ${b.show[k] ? 'checked' : ''}> ${l}</label>`).join('')}
       </fieldset>
@@ -361,16 +384,28 @@ async function loadBeamerCard() {
 }
 function beamerBody(f) {
   return { mode: f.mode.value, promo: f.promo.checked, prices: f.prices.checked, every: f.every.value, dur: f.dur.value, text: f.text.value,
+    cdOn: f.cdOn.checked, cdAt: f.cdAt.value, cdText: f.cdText.value,
     show: Object.fromEntries(BEAMER_PARTS.map(([k]) => [k, f[`show_${k}`].checked])) };
 }
 $('#tab-dashboard').addEventListener('change', async (e) => {
-  const f = e.target.closest('#beamerForm'); if (!f || e.target.type === 'number' || e.target.name === 'text') return;
+  const f = e.target.closest('#beamerForm'); if (!f || ['number', 'time'].includes(e.target.type) || ['text', 'cdText'].includes(e.target.name)) return;
   await run(() => api('/api/admin/beamer', { method: 'PUT', body: beamerBody(f) }), 'Beamer aktualisiert');
 });
 $('#tab-dashboard').addEventListener('submit', async (e) => {
   if (e.target.id !== 'beamerForm') return;
   e.preventDefault();
   if (await run(() => api('/api/admin/beamer', { method: 'PUT', body: beamerBody(e.target) }), 'Beamer gespeichert')) loadBeamerCard();
+});
+async function sendAnnounce(text, seconds) {
+  return run(() => api('/api/admin/announce', { method: 'POST', body: { text, seconds } }), 'Durchsage läuft auf dem Beamer');
+}
+$('#tab-dashboard').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'announceForm') return;
+  e.preventDefault();
+  if (await sendAnnounce(e.target.text.value, e.target.seconds.value)) e.target.text.value = '';
+});
+$('#tab-dashboard').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-announce]'); if (b) sendAnnounce(b.dataset.announce, $('#announceForm [name=seconds]').value);
 });
 $('#tab-dashboard').addEventListener('click', async (e) => {
   const page = e.target.closest('[data-beamer-page]')?.dataset.beamerPage; if (!page) return;
@@ -1063,7 +1098,7 @@ $('#logoutBtn').addEventListener('click', logout);
     sales: (x) => { renderSales(x); if (current === 'sales' && !$('#confirmDlg').open) renderSalesTab(); },
     stats: () => {
       // Nur passive Ansichten automatisch neu zeichnen (keine offenen Formulare überschreiben)
-      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm, #beamerForm')) renderDashboard().then(afterDashboard);
+      if (current === 'dashboard' && !document.activeElement?.closest?.('#rushForm, #beamerForm, #announceForm')) renderDashboard().then(afterDashboard);
       if (current === 'prizes' && !$('#prizeDlg').open) renderPrizes();
     },
   }, $('#live'));

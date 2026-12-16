@@ -3,6 +3,7 @@ import { $, api, esc, live, keepAwake, onColor, fmtTime, sound } from './common.
 
 const SOUND_KEY = 'tombola.sound.losraum';
 const LATE_MIN = 5;                     // ab hier wird die Wartezeit rot
+const FORGOT_MIN = 30;                  // ab hier gilt der Gewinn als vergessen
 const state = { known: null, pickups: [], stats: null, overview: null, view: 'queue', timer: null };
 const ROTATE_KEY = 'tombola.losraum.rotate';
 
@@ -21,14 +22,14 @@ function renderQueue() {
   $('#qCount').textContent = list.length;
   $('#queue').innerHTML = list.length ? list.map((t) => {
     const m = minutes(t.redeemed_at);
-    const cls = ['lr-item', t.requires_check ? 'is-main' : '', m >= LATE_MIN ? 'is-late' : '', t.isNew ? 'is-new' : ''].join(' ');
+    const cls = ['lr-item', t.requires_check ? 'is-main' : '', m >= LATE_MIN ? 'is-late' : '', m >= FORGOT_MIN ? 'is-forgot' : '', t.isNew ? 'is-new' : ''].join(' ');
     return `<li class="${cls}">
       <span class="lr-item__tk" style="--c:${esc(t.color_hex)};--on:${onColor(t.color_hex)}"><small>${esc(t.color_name)}</small><b>${t.number}</b></span>
       <span class="lr-item__what">
         <span class="lr-item__title">${t.prize_tag ? `<span class="lr-item__tag">${esc(t.prize_tag)}</span>` : ''}${esc(t.prize_title)}</span>
         <span class="lr-item__where" style="display:block">${t.prize_location ? `Lagerplatz <b>${esc(t.prize_location)}</b>` : 'kein Lagerplatz eingetragen'}</span>
       </span>
-      <span class="lr-item__age"><b>${m < 1 ? 'neu' : m < 60 ? `${m} Min.` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`}</b>wartet</span>
+      <span class="lr-item__age">${m >= FORGOT_MIN ? '<em>vergessen?</em>' : ''}<b>${m < 1 ? 'neu' : m < 60 ? `${m} Min.` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`}</b>wartet</span>
     </li>`;
   }).join('') : '<li class="lr-empty">Alles abgeholt. Nichts zu tun.</li>';
   for (const t of list) t.isNew = false;

@@ -26,6 +26,7 @@
       <p class="d-kicker"><span class="live" id="live">Live</span></p>
       <h1 id="eventName" class="gold-type">Tombola</h1>
     </div>
+    <div class="d-count" id="countdown" hidden aria-live="off"><span id="cdText"></span><b class="mono" id="cdTime"></b></div>
     <div class="d-progress" aria-label="Lose eingelöst">
       <div class="d-progress__nums"><span>Lose eingelöst</span><b class="mono" id="sRedeemed">0</b></div>
       <div class="d-progress__bar"><i id="sBar"></i></div>
@@ -62,6 +63,7 @@
   <div class="sfx-flash" id="sfxFlash" aria-hidden="true"></div>
   <div class="win" id="win" hidden aria-live="assertive"></div>
   <div class="nag" id="nag" hidden aria-live="polite"></div>
+  <div class="announce" id="announce" hidden aria-live="assertive"><p id="announceText"></p><i id="announceBar"></i></div>
   <div class="spun" id="spun" hidden aria-live="polite"></div>
   <button class="d-start" id="start">🔊 Audio aktivieren &amp; Vollbild</button>
   <div class="d-audio" id="audioCtl" aria-label="Ton am Beamer">

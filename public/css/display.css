@@ -449,3 +449,31 @@
 .win.is-reveal .win__prize { animation-delay: .1s; }
 .win.is-reveal .win__prize img { animation-delay: .2s; }
 @media (prefers-reduced-motion: reduce) { .win__wait span { animation: none; opacity: 1; } }
+
+/* --- Countdown im Kopf ------------------------------------------------------ */
+.d-count { display: grid; justify-items: center; gap: .2vw; padding: .6vw 1.6vw; border-radius: 1vw; background: rgb(0 0 0 / .28); border: .2vw solid var(--gold); text-align: center; }
+.d-count[hidden] { display: none; }
+.d-count span { font-size: clamp(.8rem, 1.2vw, 1.8rem); font-weight: 800; color: var(--cream, #F6F0E2); }
+.d-count b { font-size: clamp(1.8rem, 3.6vw, 5.4rem); line-height: .95; color: var(--gold); font-variant-numeric: tabular-nums; }
+.d-count.is-soon { border-color: var(--danger, #C8203A); animation: cd-pulse 1s ease-in-out infinite; }
+.d-count.is-soon b { color: #fff; }
+.d-count.is-now { background: var(--gold); } .d-count.is-now span, .d-count.is-now b { color: var(--stage, #16130E); }
+.d-count.is-now b { font-size: clamp(1.4rem, 2.6vw, 3.8rem); }
+@keyframes cd-pulse { 50% { background: rgb(200 32 58 / .45); } }
+
+/* --- Durchsage -------------------------------------------------------------- */
+.announce { position: fixed; inset: 0; z-index: 98; display: grid; place-items: center; padding: 6vw; background: rgb(10 8 6 / .72); animation: ann-in .35s ease-out; }
+.announce[hidden] { display: none; }
+.announce p { margin: 0; max-width: 22ch; padding: 3vw 4vw; border-radius: 2vw; background: var(--gold); color: #16130E; text-align: center;
+  font-size: clamp(2.4rem, 6.4vw, 9rem); font-weight: 800; font-stretch: 78%; line-height: 1; box-shadow: 0 1.5vw 4vw rgb(0 0 0 / .5); animation: ann-pop .5s cubic-bezier(.2, 1.4, .4, 1); }
+.announce i { position: fixed; left: 0; bottom: 0; height: .6vw; width: 100%; background: var(--gold); transform-origin: left; }
+.announce.is-run i { animation: ann-bar var(--adur, 15s) linear forwards; }
+.announce.is-out { animation: ann-out .4s ease-in forwards; }
+@keyframes ann-in { from { opacity: 0; } }
+@keyframes ann-out { to { opacity: 0; } }
+@keyframes ann-pop { from { transform: scale(.85); opacity: 0; } }
+@keyframes ann-bar { to { transform: scaleX(0); } }
+
+/* --- Laufband: vergessene Gewinne ------------------------------------------- */
+.tk-late { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .d-count.is-soon, .announce, .announce p { animation: none; } }

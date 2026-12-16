@@ -370,3 +370,6 @@ td { border-bottom: 1px solid var(--line); }
 .music__list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
 .music__list li.is-on .music__t { font-weight: 800; color: var(--ok); }
 .music__t { flex: 1; min-height: 44px; padding: 0 4px; border: 0; background: none; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.announce-card .row { align-items: flex-end; }
+.announce-quick { margin-top: 10px; flex-wrap: wrap; }
+.announce-quick .btn { white-space: normal; text-align: left; }

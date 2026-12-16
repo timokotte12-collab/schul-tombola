@@ -73,18 +73,23 @@ function pushHistory(kind, t, extra = {}) {
   renderHistory();
 }
 
+const FORGOT_MIN = 30;   // ab hier gilt ein Gewinn als vergessen (Beamer zeigt ihn im Laufband)
 async function loadPickups() {
   const list = await api('/api/pickups');
   // Hauptpreise fürs Forum: hier nur, solange der Name noch fehlt
   state.pickups = list.filter((t) => !t.secret || !t.winner_name);
   const shown = state.pickups;
   els.pickCount.textContent = shown.length;
+  const late = (t) => Date.now() - new Date(t.redeemed_at) >= FORGOT_MIN * 60e3;
+  const nLate = shown.filter((t) => !t.secret && late(t)).length;
+  els.pickCount.classList.toggle('is-late', nLate > 0);
+  els.pickCount.title = nLate ? `${nLate} seit über ${FORGOT_MIN} Min. nicht abgeholt` : '';
   els.pickups.innerHTML = shown.length ? shown.map((t) => (t.secret ? `
     <li><span class="dot" style="background:${esc(t.color_hex)}"></span><span class="tk">${esc(t.color_name)} ${t.number}</span>
       <span class="meta"><span><span class="chip chip--main">Hauptpreis</span></span><small>Name fehlt noch · ${ago(t.redeemed_at)}</small></span>
       <button class="btn btn--sm btn--gold" data-winner="${t.id}">Name</button></li>` : `
-    <li><span class="dot" style="background:${esc(t.color_hex)}"></span><span class="tk">${esc(t.color_name)} ${t.number}</span>
-      <span class="meta"><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${needsCheck(t) ? ' <span class="chip chip--main">Hauptpreis</span>' : ''}</span><small>${esc(t.prize_location || 'kein Lagerplatz')} · ${ago(t.redeemed_at)}</small></span>
+    <li class="${late(t) ? 'is-late' : ''}"><span class="dot" style="background:${esc(t.color_hex)}"></span><span class="tk">${esc(t.color_name)} ${t.number}</span>
+      <span class="meta"><span>${t.prize_tag ? `<b class="tag">${esc(t.prize_tag)}</b> ` : ''}${esc(t.prize_title)}${needsCheck(t) ? ' <span class="chip chip--main">Hauptpreis</span>' : ''}</span><small>${late(t) ? '<b class="late">Vergessen?</b> ' : ''}${esc(t.prize_location || 'kein Lagerplatz')} · ${ago(t.redeemed_at)}</small></span>
       <button class="btn btn--sm" data-issue="${t.id}" aria-label="Als ausgegeben markieren">${icon.check}</button></li>`)).join('')
     : '<li class="empty">Alles abgeholt.</li>';
 }

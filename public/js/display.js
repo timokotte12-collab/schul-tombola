@@ -131,9 +131,10 @@ function autoScroll() {
 }
 
 function renderTicker(s) {
+  const late = s.forgotten?.length ? [`<span class="tk-late">Bitte am Stand abholen: ${s.forgotten.map((t) => `<i class="sw" style="background:${esc(t.hex)}"></i>${esc(t.color)} <b>${t.number}</b>`).join(' · ')}</span>`] : [];
   const wins = s.lastWins.map((w) => `<span><i class="sw" style="background:${esc(w.ticket.hex)}"></i>${esc(w.ticket.color)} <b>${w.ticket.number}</b> gewinnt ${w.secret ? 'einen Hauptpreis' : esc(w.prize.title)}</span>`);
   const sponsors = s.sponsors.length ? [`<span><span class="sep">★</span> Danke an unsere Sponsoren: ${s.sponsors.map((x) => esc(x.name)).join(' · ')}</span>`] : [];
-  const items = [...wins, ...sponsors];
+  const items = [...late, ...wins, ...sponsors];
   if (!items.length) items.push('<span>Viel Glück! Lose gibt es am Stand <span class="sep">★</span></span>');
   const track = $('#tickerTrack');
   const html = items.join('<span class="sep">◆</span>');
@@ -212,6 +213,7 @@ function nextNag() {
   if (pages.length) showNag(pages[nagTurn++ % pages.length], beamer.dur * 1000);
 }
 function applyBeamer(b) {
+  cd = b.cdOn && b.cdAt ? { at: b.cdAt, text: b.cdText || '' } : null; tickCountdown();
   if (!b) return;
   const key = (x) => JSON.stringify([x.promo, x.prices, x.every, x.dur, x.mode]);
   const changedKey = key(b) !== key(beamer);
@@ -373,6 +375,47 @@ vol.addEventListener('input', () => applyMusic(musicState));
 fetch('/api/music').then((r) => r.json()).then(applyMusic).catch(() => {});
 
 spotTimer = setInterval(() => { if (!showing) renderSpot(false); }, SPOT_MS);
+// „Bitte abholen“ wächst mit der Zeit, ohne dass am Stand etwas passiert: einmal pro Minute nachladen
+setInterval(() => fetch('/api/display').then((r) => r.json()).then((s) => { if (!showing) renderState(s); else lastState = s; }).catch(() => {}), 60000);
+
+// --- Countdown (Uhrzeit von heute, Uhr des Beamer-PCs) ----------------------------------
+let cd = null;
+function tickCountdown() {
+  const el = $('#countdown');
+  if (!cd) { el.hidden = true; return; }
+  const [h, m] = cd.at.split(':').map(Number);
+  const target = new Date(); target.setHours(h, m, 0, 0);
+  const left = Math.round((target - Date.now()) / 1000);
+  if (left < -20 * 60) { el.hidden = true; return; }         // 20 Min. nach Beginn verschwindet er
+  el.hidden = false;
+  el.classList.toggle('is-now', left <= 0);
+  el.classList.toggle('is-soon', left > 0 && left <= 300);
+  $('#cdText').textContent = left <= 0 ? 'Jetzt geht es los:' : cd.text;
+  const pad = (n) => String(n).padStart(2, '0');
+  $('#cdTime').textContent = left <= 0 ? 'in die Turnhalle!'
+    : left >= 3600 ? `${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+}
+setInterval(tickCountdown, 1000);
+
+// --- Durchsage --------------------------------------------------------------------------
+const annQueue = [];
+let annBusy = false;
+function announceShow(a) {
+  if (a) annQueue.push(a);
+  if (annBusy || showing || !annQueue.length) { if (showing && annQueue.length) setTimeout(() => announceShow(), 1000); return; }
+  const { text, seconds } = annQueue.shift();
+  annBusy = true;
+  const el = $('#announce');
+  $('#announceText').textContent = text;
+  el.style.setProperty('--adur', `${seconds}s`);
+  el.classList.remove('is-out'); el.hidden = false;
+  void el.offsetWidth; el.classList.add('is-run');
+  playBoard({ name: 'gong' });
+  setTimeout(() => {
+    el.classList.add('is-out');
+    setTimeout(() => { el.hidden = true; el.classList.remove('is-run', 'is-out'); annBusy = false; announceShow(); }, 400);
+  }, seconds * 1000);
+}
 sound.unlockOnTouch();
 fetch('/api/display').then((r) => r.json()).then(renderState);
 live('public', {
@@ -382,6 +425,7 @@ live('public', {
   music: applyMusic,
   rush: renderRush,
   beamer: applyBeamer,
+  announce: announceShow,
   promo_now: (e) => showNag(e?.page === 'prices' ? 'prices' : 'wheel', (beamer.dur || 12) * 1000),
   wheel_spin: (r) => setTimeout(() => showSpin(r), 4200),
 }, $('#live'));

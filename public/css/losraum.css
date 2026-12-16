@@ -94,3 +94,7 @@ html { background: var(--paper); }
 .lr-cats b { display: block; font-family: var(--f-mono); font-size: 2.6rem; line-height: 1; letter-spacing: -.05em; }
 .lr-cats span { font-weight: 700; color: var(--ink-2); }
 @media (min-width: 1200px) { .lr-tiles { grid-template-columns: repeat(4, 1fr); } }
+
+/* Seit über 30 Min. nicht abgeholt: deutlich markieren */
+.lr-item.is-forgot { background: #FFE0E5; box-shadow: inset .5rem 0 0 var(--danger); }
+.lr-item__age em { display: block; font-style: normal; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .75em; color: var(--danger); }

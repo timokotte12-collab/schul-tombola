@@ -619,7 +619,7 @@ function getPackages() {
 }
 
 // Beamer-Steuerung (Admin): Zwischenseiten (Glücksrad, Preistafel) + sichtbare Bereiche
-const BEAMER_DEFAULT = { promo: true, prices: true, every: 35, dur: 12, text: 'Wirf deine Nieten nicht weg! Sammeln, am Stand abgeben, drehen, gewinnen.', mode: 'normal', show: { spot: true, counter: true, recent: true, strip: true, ticker: true } };
+const BEAMER_DEFAULT = { promo: true, prices: true, every: 35, dur: 12, text: 'Wirf deine Nieten nicht weg! Sammeln, am Stand abgeben, drehen, gewinnen.', mode: 'normal', cdOn: false, cdAt: '', cdText: 'Hauptpreise in der Turnhalle in', show: { spot: true, counter: true, recent: true, strip: true, ticker: true } };
 function beamerState() {
   let b = {}; try { b = JSON.parse(getSetting('beamer', '{}')) || {}; } catch { /* default */ }
   return { ...BEAMER_DEFAULT, ...b, show: { ...BEAMER_DEFAULT.show, ...(b.show || {}) } };
@@ -634,8 +634,12 @@ function setBeamer(body = {}) {
     dur: body.dur !== undefined ? num(body.dur, 4, 60, cur.dur) : cur.dur,
     text: body.text !== undefined ? String(body.text).trim().slice(0, 160) : cur.text,
     mode: ['normal', 'wheel', 'prices'].includes(body.mode) ? body.mode : cur.mode,
+    cdOn: body.cdOn !== undefined ? !!body.cdOn : cur.cdOn,
+    cdAt: body.cdAt !== undefined ? (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.cdAt)) ? String(body.cdAt) : '') : cur.cdAt,
+    cdText: body.cdText !== undefined ? String(body.cdText).trim().slice(0, 80) : cur.cdText,
     show: Object.fromEntries(Object.keys(BEAMER_DEFAULT.show).map((k) => [k, body.show?.[k] !== undefined ? !!body.show[k] : cur.show[k]])),
   };
+  if (next.cdOn && !next.cdAt) throw new AppError('Für den Countdown bitte eine Uhrzeit eintragen');
   setSetting('beamer', JSON.stringify(next));
   events.send('beamer', next, 'public');
   return next;
@@ -644,6 +648,25 @@ function beamerPromoNow(page) {
   if (page === 'prices' && !getPackages().length) throw new AppError('Es sind noch keine Los-Pakete angelegt');
   events.send('promo_now', { at: Date.now(), page: page === 'prices' ? 'prices' : 'wheel' }, 'public');
   return { ok: true };
+}
+
+// Durchsage: großer Text auf dem Beamer mit Gong, verschwindet nach ein paar Sekunden
+function announce({ text, seconds } = {}) {
+  text = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) throw new AppError('Bitte einen Text für die Durchsage eingeben');
+  if (text.length > 120) throw new AppError('Durchsage ist zu lang (max. 120 Zeichen)');
+  const secs = Math.min(60, Math.max(5, Math.round(Number(seconds) || 15)));
+  events.send('announce', { text, seconds: secs, at: Date.now() }, 'public');
+  log('admin_announce', { role: 'admin', details: { text } });
+  return { ok: true };
+}
+
+// Gewinne, die seit FORGOT_MIN Minuten nicht abgeholt wurden (Beamer: „Bitte abholen“)
+const FORGOT_MIN = 30;
+function forgottenPickups() {
+  const cutoff = new Date(Date.now() - FORGOT_MIN * 60e3).toISOString();
+  return db.prepare(`${TICKET_SELECT} WHERE t.status = 'won' AND t.redeemed_at < ? ORDER BY t.redeemed_at LIMIT 20`).all(cutoff)
+    .filter((t) => !isSecret(t)).map((t) => ({ color: t.color_name, hex: t.color_hex, number: t.number }));
 }
 
 function setRush({ enabled, text }) {
@@ -685,6 +708,7 @@ function displayState() {
   return {
     eventName: getSetting('event_name', 'Tombola'),
     prizes, lastWins, sponsors, forum: forumMode(),
+    forgotten: forgottenPickups(), forgotMin: FORGOT_MIN,
     counts: topCounts(), rush: rushState(), beamer: beamerState(), packages: getPackages(),
     wheel: {
       blanksPerSpin: Number(getSetting('wheel_blanks_per_spin', 10)),
@@ -761,7 +785,7 @@ module.exports = {
   AppError, listColors, createColor, updateColor, deleteColor,
   bulkGenerate, deleteTicketRange, searchTickets, getTicket,
   redeem, issue, undo, pendingPickups, approve, swapOptions, swapPrize, markFound, auditLog,
-  rushState, setRush, topCounts,
+  rushState, setRush, topCounts, announce, FORGOT_MIN,
   listCategories, saveCategory, deleteCategory,
   listPrizes, createPrize, updatePrize, deletePrize,
   assignFixed, unassign, planRandom, distributeRandom, resetRandom,
